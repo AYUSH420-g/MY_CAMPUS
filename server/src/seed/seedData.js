@@ -19,7 +19,7 @@ export const seedDatabase = async () => {
     password: 'password123',
     campus: 'Northwood University',
     studentId: 'NW-2024-819',
-    phone: '+1 (555) 234-5678',
+    phone: '+91 98765 43210',
     avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80',
   });
 
@@ -29,7 +29,7 @@ export const seedDatabase = async () => {
     password: 'password123',
     campus: 'Northwood University',
     studentId: 'NW-2025-104',
-    phone: '+1 (555) 876-5432',
+    phone: '+91 98123 45678',
     avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=256&q=80',
   });
 
@@ -39,7 +39,7 @@ export const seedDatabase = async () => {
     password: 'password123',
     campus: 'Northwood University',
     studentId: 'NW-2023-442',
-    phone: '+1 (555) 345-6789',
+    phone: '+91 98234 56789',
     avatar: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=256&q=80',
   });
 
@@ -167,7 +167,7 @@ export const seedDatabase = async () => {
       ],
       contactInfo: {
         email: 'jordan@campus.edu',
-        phone: '+1 (555) 345-6789',
+        phone: '+91 98234 56789',
         preferredMethod: 'Campus Meetup',
       },
       seller: user3._id,
@@ -195,7 +195,7 @@ export const seedDatabase = async () => {
       contactInfo: {
         name: 'Alex Rivera',
         email: 'alex@campus.edu',
-        phone: '+1 (555) 234-5678',
+        phone: '+91 98765 43210',
         notes: 'Needs it urgently for midterm test on Thursday!',
       },
       reporter: user1._id,
@@ -217,7 +217,7 @@ export const seedDatabase = async () => {
       contactInfo: {
         name: 'Jordan Taylor',
         email: 'jordan@campus.edu',
-        phone: '+1 (555) 345-6789',
+        phone: '+91 98234 56789',
         notes: 'Handed over to the front desk librarian, or message me directly.',
       },
       reporter: user3._id,
@@ -241,7 +241,7 @@ export const seedDatabase = async () => {
       contactInfo: {
         name: 'Maya Chen',
         email: 'maya@campus.edu',
-        phone: '+1 (555) 876-5432',
+        phone: '+91 98123 45678',
       },
       reporter: user2._id,
       status: 'open',
@@ -262,7 +262,7 @@ export const seedDatabase = async () => {
       contactInfo: {
         name: 'Jordan Taylor',
         email: 'jordan@campus.edu',
-        phone: '+1 (555) 345-6789',
+        phone: '+91 98234 56789',
       },
       reporter: user3._id,
       status: 'open',
@@ -285,7 +285,7 @@ export const seedDatabase = async () => {
       contactInfo: {
         name: 'Maya Chen',
         email: 'maya@campus.edu',
-        phone: '+1 (555) 876-5432',
+        phone: '+91 98123 45678',
       },
       reporter: user2._id,
       status: 'open',
@@ -306,7 +306,7 @@ export const seedDatabase = async () => {
       contactInfo: {
         name: 'Alex Rivera',
         email: 'alex@campus.edu',
-        phone: '+1 (555) 234-5678',
+        phone: '+91 98765 43210',
       },
       reporter: user1._id,
       status: 'open',
