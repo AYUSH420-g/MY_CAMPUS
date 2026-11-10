@@ -49,11 +49,12 @@ const lostFoundItemSchema = new mongoose.Schema(
       type: Date,
       default: Date.now,
     },
+    // Unique stickers, scratches, initials, case color, lock screen, etc.
     identifyingMarks: {
       type: String,
       default: '',
       trim: true,
-      description: 'Unique stickers, scratches, initials, case color, lock screen, etc.',
+      maxlength: [500, 'Identifying marks cannot exceed 500 characters'],
     },
     tags: {
       type: [String],
@@ -88,6 +89,12 @@ const lostFoundItemSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    resolutionNotes: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: [500, 'Resolution notes cannot exceed 500 characters'],
+    },
   },
   {
     timestamps: true,
@@ -95,6 +102,7 @@ const lostFoundItemSchema = new mongoose.Schema(
 );
 
 lostFoundItemSchema.index({ type: 1, status: 1, category: 1 });
+lostFoundItemSchema.index({ campus: 1, type: 1, status: 1 });
 lostFoundItemSchema.index({ title: 'text', description: 'text', location: 'text' });
 
 export default mongoose.model('LostFoundItem', lostFoundItemSchema);
