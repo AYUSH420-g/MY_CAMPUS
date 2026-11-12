@@ -7,13 +7,13 @@ import {
   deleteMarketplaceItem,
   getMyMarketplaceItems,
 } from '../controllers/marketplaceController.js';
-import { protect } from '../middleware/authMiddleware.js';
+import { protect, optionalAuth } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
-router.get('/', getMarketplaceItems);
+router.get('/', optionalAuth, getMarketplaceItems);
 router.get('/my/listings', protect, getMyMarketplaceItems);
-router.get('/:id', getMarketplaceItemById);
+router.get('/:id', optionalAuth, getMarketplaceItemById);
 router.post('/', protect, createMarketplaceItem);
 router.put('/:id', protect, updateMarketplaceItem);
 router.delete('/:id', protect, deleteMarketplaceItem);

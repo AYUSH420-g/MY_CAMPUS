@@ -1,8 +1,24 @@
 import MarketplaceItem from '../models/MarketplaceItem.js';
+import { escapeRegex, parsePagination, pickFields, sanitizeDocumentContact } from '../utils/sanitize.js';
+
+const EDITABLE_MARKETPLACE_FIELDS = [
+  'title',
+  'description',
+  'category',
+  'listingType',
+  'price',
+  'rentalPeriod',
+  'deposit',
+  'condition',
+  'location',
+  'images',
+  'contactInfo',
+  'status',
+];
 
 // @desc    Get all marketplace items with filters & search
 // @route   GET /api/marketplace
-// @access  Public
+// @access  Public (contact PII redacted unless authenticated)
 export const getMarketplaceItems = async (req, res, next) => {
   try {
     const {
@@ -36,17 +52,20 @@ export const getMarketplaceItems = async (req, res, next) => {
       query.condition = condition;
     }
 
-    if (minPrice || maxPrice) {
+    const minNum = minPrice !== undefined && minPrice !== '' ? Number(minPrice) : null;
+    const maxNum = maxPrice !== undefined && maxPrice !== '' ? Number(maxPrice) : null;
+    if ((minNum !== null && !Number.isNaN(minNum)) || (maxNum !== null && !Number.isNaN(maxNum))) {
       query.price = {};
-      if (minPrice) query.price.$gte = Number(minPrice);
-      if (maxPrice) query.price.$lte = Number(maxPrice);
+      if (minNum !== null && !Number.isNaN(minNum)) query.price.$gte = Math.max(0, minNum);
+      if (maxNum !== null && !Number.isNaN(maxNum)) query.price.$lte = Math.max(0, maxNum);
     }
 
-    if (search) {
+    if (search && String(search).trim()) {
+      const safeRegex = new RegExp(escapeRegex(String(search).trim()), 'i');
       query.$or = [
-        { title: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } },
-        { location: { $regex: search, $options: 'i' } },
+        { title: safeRegex },
+        { description: safeRegex },
+        { location: safeRegex },
       ];
     }
 
@@ -55,23 +74,26 @@ export const getMarketplaceItems = async (req, res, next) => {
     if (sortBy === 'price-desc') sort = { price: -1 };
     if (sortBy === 'popular') sort = { views: -1 };
 
-    const skip = (Number(page) - 1) * Number(limit);
+    const { page: currentPage, limit: parsedLimit, skip } = parsePagination(page, limit);
 
-    const [items, total] = await Promise.all([
+    const [rawItems, total] = await Promise.all([
       MarketplaceItem.find(query)
         .populate('seller', 'name email phone avatar campus')
         .sort(sort)
         .skip(skip)
-        .limit(Number(limit)),
+        .limit(parsedLimit),
       MarketplaceItem.countDocuments(query),
     ]);
+
+    const isAuth = Boolean(req.user);
+    const items = rawItems.map((doc) => sanitizeDocumentContact(doc, 'seller', isAuth));
 
     res.status(200).json({
       success: true,
       count: items.length,
       total,
-      totalPages: Math.ceil(total / Number(limit)),
-      currentPage: Number(page),
+      totalPages: Math.max(1, Math.ceil(total / parsedLimit)),
+      currentPage,
       items,
     });
   } catch (err) {
@@ -81,21 +103,23 @@ export const getMarketplaceItems = async (req, res, next) => {
 
 // @desc    Get single marketplace item by ID
 // @route   GET /api/marketplace/:id
-// @access  Public
+// @access  Public (contact PII redacted unless authenticated)
 export const getMarketplaceItemById = async (req, res, next) => {
   try {
-    const item = await MarketplaceItem.findByIdAndUpdate(
+    const rawItem = await MarketplaceItem.findByIdAndUpdate(
       req.params.id,
       { $inc: { views: 1 } },
       { new: true }
     ).populate('seller', 'name email phone avatar campus createdAt');
 
-    if (!item) {
+    if (!rawItem) {
       return res.status(404).json({
         success: false,
         message: 'Marketplace item not found.',
       });
     }
+
+    const item = sanitizeDocumentContact(rawItem, 'seller', Boolean(req.user));
 
     res.status(200).json({
       success: true,
@@ -125,27 +149,44 @@ export const createMarketplaceItem = async (req, res, next) => {
       contactInfo,
     } = req.body;
 
-    if (!title || !description || !category || price === undefined) {
+    if (!title?.trim() || !description?.trim() || !category || price === undefined || price === '') {
       return res.status(400).json({
         success: false,
         message: 'Please provide title, description, category, and price.',
       });
     }
 
+    const numericPrice = Number(price);
+    if (Number.isNaN(numericPrice) || numericPrice < 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Price must be a valid non-negative number.',
+      });
+    }
+
+    const resolvedType = listingType === 'rent' ? 'rent' : 'buy';
+    const resolvedPeriod =
+      resolvedType === 'rent'
+        ? rentalPeriod && rentalPeriod !== 'flat purchase'
+          ? rentalPeriod
+          : 'per semester'
+        : 'flat purchase';
+
     const item = await MarketplaceItem.create({
-      title,
-      description,
+      title: title.trim(),
+      description: description.trim(),
       category,
-      listingType: listingType || 'buy',
-      price,
-      rentalPeriod: rentalPeriod || (listingType === 'rent' ? 'per semester' : 'flat purchase'),
-      deposit: deposit || 0,
+      listingType: resolvedType,
+      price: numericPrice,
+      rentalPeriod: resolvedPeriod,
+      deposit: resolvedType === 'rent' ? Math.max(0, Number(deposit) || 0) : 0,
       condition: condition || 'Gently Used',
-      location: location || 'Student Union / Quad',
+      location: location?.trim() || 'Student Union / Quad',
       campus: req.user.campus || 'Northwood University',
-      images: images && images.length > 0 ? images : [
-        'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=600&q=80'
-      ],
+      images:
+        Array.isArray(images) && images.filter(Boolean).length > 0
+          ? images.filter(Boolean).slice(0, 5)
+          : ['https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=600&q=80'],
       contactInfo: {
         email: contactInfo?.email || req.user.email,
         phone: contactInfo?.phone || req.user.phone || '',
@@ -174,24 +215,55 @@ export const createMarketplaceItem = async (req, res, next) => {
 // @access  Private
 export const updateMarketplaceItem = async (req, res, next) => {
   try {
-    let item = await MarketplaceItem.findById(req.params.id);
+    const existing = await MarketplaceItem.findById(req.params.id);
 
-    if (!item) {
+    if (!existing) {
       return res.status(404).json({
         success: false,
         message: 'Item not found.',
       });
     }
 
-    // Verify ownership
-    if (item.seller.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+    if (existing.seller.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
       return res.status(403).json({
         success: false,
         message: 'Not authorized to update this listing.',
       });
     }
 
-    item = await MarketplaceItem.findByIdAndUpdate(req.params.id, req.body, {
+    const updates = pickFields(req.body, EDITABLE_MARKETPLACE_FIELDS);
+
+    if (updates.price !== undefined) {
+      const numericPrice = Number(updates.price);
+      if (Number.isNaN(numericPrice) || numericPrice < 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'Price must be a valid non-negative number.',
+        });
+      }
+      updates.price = numericPrice;
+    }
+
+    if (updates.deposit !== undefined) {
+      const numericDeposit = Number(updates.deposit);
+      if (Number.isNaN(numericDeposit) || numericDeposit < 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'Deposit must be a valid non-negative number.',
+        });
+      }
+      updates.deposit = numericDeposit;
+    }
+
+    const effectiveType = updates.listingType || existing.listingType;
+    if (effectiveType === 'buy') {
+      updates.rentalPeriod = 'flat purchase';
+      updates.deposit = 0;
+    } else if (updates.listingType === 'rent' && (!updates.rentalPeriod || updates.rentalPeriod === 'flat purchase')) {
+      updates.rentalPeriod = existing.rentalPeriod === 'flat purchase' ? 'per semester' : existing.rentalPeriod;
+    }
+
+    const item = await MarketplaceItem.findByIdAndUpdate(req.params.id, updates, {
       new: true,
       runValidators: true,
     }).populate('seller', 'name email phone avatar campus');

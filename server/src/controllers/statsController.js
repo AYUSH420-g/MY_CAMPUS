@@ -21,15 +21,15 @@ export const getPlatformStats = async (req, res, next) => {
       MarketplaceItem.countDocuments({ status: 'active' }),
       MarketplaceItem.countDocuments({ status: 'active', listingType: 'rent' }),
       MarketplaceItem.countDocuments({ status: 'active', listingType: 'buy' }),
-      LostFoundItem.countDocuments({ type: 'lost', status: 'open' }),
-      LostFoundItem.countDocuments({ type: 'found', status: 'open' }),
+      LostFoundItem.countDocuments({ type: 'lost', status: { $in: ['open', 'matched'] } }),
+      LostFoundItem.countDocuments({ type: 'found', status: { $in: ['open', 'matched'] } }),
       LostFoundItem.countDocuments({ status: 'resolved' }),
       User.countDocuments(),
       MarketplaceItem.find({ status: 'active' })
         .sort({ createdAt: -1 })
         .limit(4)
         .populate('seller', 'name avatar'),
-      LostFoundItem.find({ status: 'open' })
+      LostFoundItem.find({ status: { $in: ['open', 'matched'] } })
         .sort({ createdAt: -1 })
         .limit(4)
         .populate('reporter', 'name avatar'),
