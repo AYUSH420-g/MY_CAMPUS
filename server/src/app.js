@@ -10,6 +10,8 @@ import marketplaceRoutes from './routes/marketplaceRoutes.js';
 import lostFoundRoutes from './routes/lostFoundRoutes.js';
 import statsRoutes from './routes/statsRoutes.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { securityHeaders } from './middleware/securityHeaders.js';
+import { getDbStatus } from './config/db.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -17,39 +19,65 @@ const clientDistPath = path.resolve(__dirname, '../../client/dist');
 
 const app = express();
 
-// Bulletproof CORS handler for preflights (OPTIONS) and cross-origin requests
-app.use((req, res, next) => {
-  const origin = req.headers.origin;
-  res.header('Access-Control-Allow-Origin', origin || '*');
-  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS, PATCH');
-  res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, Origin, Accept');
-  res.header('Access-Control-Allow-Credentials', 'true');
+// Build CORS origin allowlist from env + local dev defaults
+const defaultDevOrigins = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:4173',
+  'http://localhost:5001',
+];
 
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
-  }
-  next();
-});
+const configuredOrigins = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
 
-app.use(cors({
-  origin: true,
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Origin', 'Accept'],
-}));
-app.options('*', cors());
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+if (process.env.CLIENT_URL) {
+  configuredOrigins.push(process.env.CLIENT_URL.trim());
+}
+if (process.env.VERCEL_URL) {
+  configuredOrigins.push(`https://${process.env.VERCEL_URL.trim()}`);
+}
+
+const allowedOrigins = new Set([...defaultDevOrigins, ...configuredOrigins]);
+
+app.use(securityHeaders);
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow same-origin/non-browser tools (curl, server-to-server, Postman)
+      if (!origin) return callback(null, true);
+      if (allowedOrigins.has(origin)) return callback(null, true);
+      // Allow Vercel/Render preview deployments when CORS_ORIGINS is not locked down
+      if (
+        configuredOrigins.length === 0 &&
+        (origin.endsWith('.vercel.app') || origin.endsWith('.onrender.com'))
+      ) {
+        return callback(null, true);
+      }
+      return callback(new Error(`CORS blocked for origin: ${origin}`));
+    },
+    credentials: false,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Origin', 'Accept'],
+  })
+);
+
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
 if (process.env.NODE_ENV !== 'test') {
   app.use(morgan('dev'));
 }
 
-// Health check
+// Health check with live DB mode
 app.get(['/api/health', '/health'], (req, res) => {
-  res.status(200).json({
-    status: 'ok',
+  const database = getDbStatus();
+  res.status(database.connected ? 200 : 503).json({
+    status: database.connected ? 'ok' : 'degraded',
     app: 'CampusCircle API',
+    database,
     timestamp: new Date().toISOString(),
   });
 });
