@@ -1,0 +1,115 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  stemToken,
+  extractKeywords,
+  calculateMatchScore,
+} from '../src/services/matcherService.js';
+
+test('stemToken normalizes plurals and campus synonyms', () => {
+  assert.equal(stemToken('calculators'), 'calculator');
+  assert.equal(stemToken('bottles'), 'bottle');
+  assert.equal(stemToken('earbuds'), 'airpods');
+  assert.equal(stemToken('thermos'), 'flask');
+  assert.equal(stemToken('spectacles'), 'glasses');
+});
+
+test('extractKeywords strips punctuation, stop words, and handles hyphenated models', () => {
+  const tokens = extractKeywords('Lost my TI-84 Plus calculators near the library!');
+  assert.ok(tokens.has('ti-84'));
+  assert.ok(tokens.has('ti84'));
+  assert.ok(tokens.has('calculator'));
+  assert.ok(tokens.has('library'));
+  assert.ok(!tokens.has('the'));
+  assert.ok(!tokens.has('my'));
+});
+
+test('extractKeywords with excludeLocationNoise drops generic room/floor words', () => {
+  const locTokens = extractKeywords('Engineering Building 2nd Floor Room 204', {
+    excludeLocationNoise: true,
+  });
+  assert.ok(locTokens.has('engineering'));
+  assert.ok(locTokens.has('204'));
+  assert.ok(!locTokens.has('floor'));
+  assert.ok(!locTokens.has('room'));
+  assert.ok(!locTokens.has('2nd'));
+  assert.ok(!locTokens.has('building'));
+});
+
+test('calculateMatchScore awards high confidence to matching TI-84 calculator pair', () => {
+  const now = Date.now();
+  const lost = {
+    type: 'lost',
+    title: 'Texas Instruments TI-84 Plus CE Calculator',
+    description: 'Black graphing calculator with blue NASA sticker.',
+    category: 'Calculators',
+    location: 'Main Campus Library 2nd Floor',
+    identifyingMarks: 'Blue NASA sticker on cover',
+    tags: ['ti-84', 'black', 'library'],
+    dateOccurred: new Date(now - 2 * 86400000),
+  };
+  const found = {
+    type: 'found',
+    title: 'Found Black TI-84 Graphing Calculator with Blue Sticker',
+    description: 'Found black Texas Instruments calculator near printer.',
+    category: 'Calculators',
+    location: 'Library 2nd Floor Printer Station',
+    identifyingMarks: 'Blue sticker on sliding cover',
+    tags: ['calculator', 'ti-84'],
+    dateOccurred: new Date(now - 1 * 86400000),
+  };
+
+  const result = calculateMatchScore(lost, found);
+  assert.ok(result.score >= 85, `Expected score >= 85, got ${result.score}`);
+  assert.equal(result.confidence, 'high');
+  assert.equal(result.breakdown.category, 35);
+  assert.equal(result.breakdown.temporal, 10);
+  assert.ok(result.breakdown.location >= 15);
+  assert.ok(result.reasons.some((r) => r.includes('Identical Category')));
+});
+
+test('calculateMatchScore does not award location points for generic "2nd Floor" across different buildings', () => {
+  const lost = {
+    type: 'lost',
+    title: 'Lost umbrella',
+    description: 'Small folding umbrella',
+    category: 'Other',
+    location: 'Engineering Building 2nd Floor',
+    dateOccurred: new Date('2026-11-10T10:00:00Z'),
+  };
+  const found = {
+    type: 'found',
+    title: 'Found umbrella',
+    description: 'Folding umbrella',
+    category: 'Other',
+    location: 'Library Building 2nd Floor',
+    dateOccurred: new Date('2026-11-10T12:00:00Z'),
+  };
+
+  const result = calculateMatchScore(lost, found);
+  assert.equal(result.breakdown.location, 0);
+});
+
+test('calculateMatchScore handles related category hierarchy and synonym matching', () => {
+  const lost = {
+    type: 'lost',
+    title: 'Apple AirPods Pro Case',
+    description: 'White charging case',
+    category: 'Electronics & Gadgets',
+    location: 'Student Union',
+    dateOccurred: new Date('2026-11-10T10:00:00Z'),
+  };
+  const found = {
+    type: 'found',
+    title: 'Found Apple Earbuds Case',
+    description: 'White wireless earbuds case',
+    category: 'Calculators',
+    location: 'Student Union Cafeteria',
+    dateOccurred: new Date('2026-11-12T10:00:00Z'),
+  };
+
+  const result = calculateMatchScore(lost, found);
+  assert.equal(result.breakdown.category, 22);
+  assert.ok(result.matchingKeywords.includes('airpods'));
+  assert.ok(result.score >= 65);
+});
