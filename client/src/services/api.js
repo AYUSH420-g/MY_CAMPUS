@@ -33,6 +33,11 @@ async function request(endpoint, options = {}) {
 }
 
 export const api = {
+  // Health check
+  health: {
+    get: () => request('/health'),
+  },
+
   // Authentication
   auth: {
     login: (credentials) =>
@@ -98,6 +103,15 @@ export const api = {
       request('/lost-found', {
         method: 'POST',
         body: JSON.stringify(data),
+      }),
+    update: (id, data) =>
+      request(`/lost-found/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+      }),
+    delete: (id) =>
+      request(`/lost-found/${id}`, {
+        method: 'DELETE',
       }),
     getMatches: (id, params = {}) => {
       const searchParams = new URLSearchParams(params);
