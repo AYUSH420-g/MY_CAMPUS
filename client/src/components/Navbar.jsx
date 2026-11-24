@@ -1,13 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { api } from '../services/api';
 import {
   Compass,
   ShoppingBag,
   Search,
   PlusCircle,
   AlertCircle,
-  User,
   LogOut,
   LayoutDashboard,
   Sparkles,
@@ -19,8 +19,16 @@ export const Navbar = ({ onOpenPostModal, onOpenReportModal }) => {
   const { user, isAuthenticated, logout, demoLogin } = useAuth();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [dbMode, setDbMode] = useState(null);
   const location = useLocation();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    api.health
+      .get()
+      .then((res) => setDbMode(res?.database?.mode || 'connected'))
+      .catch(() => setDbMode('offline'));
+  }, []);
 
   const handleDemoSignIn = async () => {
     try {
@@ -32,6 +40,31 @@ export const Navbar = ({ onOpenPostModal, onOpenReportModal }) => {
   };
 
   const isActive = (path) => location.pathname === path;
+
+  const dbLabel =
+    dbMode === 'atlas'
+      ? 'Atlas DB'
+      : dbMode === 'memory'
+      ? 'In-Memory DB'
+      : dbMode === 'mongodb'
+      ? 'MongoDB'
+      : dbMode === 'offline'
+      ? 'API Offline'
+      : 'Connecting';
+
+  const dbBadgeStyles =
+    dbMode === 'offline'
+      ? 'bg-rose-50 text-rose-700 border-rose-200'
+      : dbMode === 'memory'
+      ? 'bg-teal-50 text-teal-700 border-teal-200'
+      : 'bg-emerald-50 text-emerald-700 border-emerald-200';
+
+  const dbDotStyles =
+    dbMode === 'offline'
+      ? 'bg-rose-500'
+      : dbMode === 'memory'
+      ? 'bg-teal-500 animate-pulse'
+      : 'bg-emerald-500 animate-pulse';
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
@@ -47,9 +80,11 @@ export const Navbar = ({ onOpenPostModal, onOpenReportModal }) => {
                 <span className="text-xl font-extrabold tracking-tight text-slate-900">
                   Campus<span className="text-emerald-600">Circle</span>
                 </span>
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                  Atlas DB
+                <span
+                  className={`inline-flex items-center gap-1 text-[10px] font-semibold border px-2 py-0.5 rounded-full ${dbBadgeStyles}`}
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full ${dbDotStyles}`}></span>
+                  {dbLabel}
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 -mt-0.5 hidden sm:block">
@@ -90,7 +125,6 @@ export const Navbar = ({ onOpenPostModal, onOpenReportModal }) => {
 
           {/* Right Action / Auth Buttons */}
           <div className="hidden md:flex items-center gap-2.5">
-            {/* Quick Action Buttons */}
             <button
               onClick={onOpenReportModal}
               className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 transition"
@@ -134,7 +168,7 @@ export const Navbar = ({ onOpenPostModal, onOpenReportModal }) => {
                       <p className="text-sm font-bold text-slate-900">{user.name}</p>
                       <p className="text-xs text-slate-500 truncate">{user.email}</p>
                       <p className="text-[11px] font-medium text-emerald-600 mt-0.5">
-                        {user.campus || 'Northwood Campus'}
+                        {user.campus || 'Northwood University'}
                       </p>
                     </div>
 
@@ -190,6 +224,7 @@ export const Navbar = ({ onOpenPostModal, onOpenReportModal }) => {
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+              aria-label="Toggle navigation menu"
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>

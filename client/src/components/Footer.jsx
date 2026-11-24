@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { Compass, ShieldCheck, HeartHandshake, MapPin } from 'lucide-react';
 
 export const Footer = () => {
@@ -31,10 +32,32 @@ export const Footer = () => {
               Explore
             </h4>
             <ul className="space-y-2 text-sm text-slate-400">
-              <li><a href="/marketplace" className="hover:text-emerald-400 transition">Textbooks & Books</a></li>
-              <li><a href="/marketplace" className="hover:text-emerald-400 transition">Calculators & Electronics</a></li>
-              <li><a href="/marketplace" className="hover:text-emerald-400 transition">Dorm & Room Rentals</a></li>
-              <li><a href="/lost-and-found" className="hover:text-teal-400 transition">Smart Lost & Found</a></li>
+              <li>
+                <Link to="/marketplace?category=Books" className="hover:text-emerald-400 transition">
+                  Textbooks & Books
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/marketplace?category=Calculators+%26+Tech"
+                  className="hover:text-emerald-400 transition"
+                >
+                  Calculators & Electronics
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/marketplace?listingType=rent"
+                  className="hover:text-emerald-400 transition"
+                >
+                  Dorm & Room Rentals
+                </Link>
+              </li>
+              <li>
+                <Link to="/lost-and-found" className="hover:text-teal-400 transition">
+                  Smart Lost & Found
+                </Link>
+              </li>
             </ul>
           </div>
 
