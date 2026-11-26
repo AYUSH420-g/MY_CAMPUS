@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { X, PlusCircle, Image, DollarSign, MapPin, Tag } from 'lucide-react';
+import { useToast } from '../context/ToastContext';
+import { X } from 'lucide-react';
 
 const CATEGORIES = [
   'Books',
@@ -22,23 +23,54 @@ const PRESET_IMAGES = [
   { label: 'Lab Kit', url: 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=800&q=80' },
 ];
 
-export const CreateMarketplaceModal = ({ isOpen, onClose, onItemCreated }) => {
+const DEFAULT_FORM = {
+  title: '',
+  category: 'Books',
+  price: '',
+  rentalPeriod: 'per semester',
+  deposit: '',
+  condition: 'Gently Used',
+  location: 'Student Union / Quad',
+  description: '',
+  imageUrl: PRESET_IMAGES[0].url,
+  preferredMethod: 'Campus Meetup',
+};
+
+export const CreateMarketplaceModal = ({ isOpen, onClose, onItemCreated, editingItem = null }) => {
   const { isAuthenticated, demoLogin } = useAuth();
+  const { toast } = useToast();
+  const isEditing = Boolean(editingItem?._id);
+
   const [listingType, setListingType] = useState('buy');
-  const [formData, setFormData] = useState({
-    title: '',
-    category: 'Books',
-    price: '',
-    rentalPeriod: 'per semester',
-    deposit: '',
-    condition: 'Gently Used',
-    location: 'Student Union / Quad',
-    description: '',
-    imageUrl: PRESET_IMAGES[0].url,
-    preferredMethod: 'Campus Meetup',
-  });
+  const [formData, setFormData] = useState(DEFAULT_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setError('');
+    if (editingItem) {
+      setListingType(editingItem.listingType || 'buy');
+      setFormData({
+        title: editingItem.title || '',
+        category: editingItem.category || 'Books',
+        price: editingItem.price !== undefined ? String(editingItem.price) : '',
+        rentalPeriod:
+          editingItem.rentalPeriod && editingItem.rentalPeriod !== 'flat purchase'
+            ? editingItem.rentalPeriod
+            : 'per semester',
+        deposit: editingItem.deposit ? String(editingItem.deposit) : '',
+        condition: editingItem.condition || 'Gently Used',
+        location: editingItem.location || 'Student Union / Quad',
+        description: editingItem.description || '',
+        imageUrl: editingItem.images?.[0] || PRESET_IMAGES[0].url,
+        preferredMethod: editingItem.contactInfo?.preferredMethod || 'Campus Meetup',
+      });
+    } else {
+      setListingType('buy');
+      setFormData(DEFAULT_FORM);
+    }
+  }, [isOpen, editingItem]);
 
   if (!isOpen) return null;
 
@@ -49,7 +81,7 @@ export const CreateMarketplaceModal = ({ isOpen, onClose, onItemCreated }) => {
       return;
     }
 
-    if (!formData.title || !formData.price || !formData.description) {
+    if (!formData.title.trim() || formData.price === '' || !formData.description.trim()) {
       setError('Please fill in title, price, and description.');
       return;
     }
@@ -57,27 +89,36 @@ export const CreateMarketplaceModal = ({ isOpen, onClose, onItemCreated }) => {
     setSubmitting(true);
     setError('');
 
-    try {
-      await api.marketplace.create({
-        title: formData.title,
-        category: formData.category,
-        listingType,
-        price: Number(formData.price),
-        rentalPeriod: listingType === 'rent' ? formData.rentalPeriod : 'flat purchase',
-        deposit: formData.deposit ? Number(formData.deposit) : 0,
-        condition: formData.condition,
-        location: formData.location,
-        description: formData.description,
-        images: [formData.imageUrl || PRESET_IMAGES[0].url],
-        contactInfo: {
-          preferredMethod: formData.preferredMethod,
-        },
-      });
+    const payload = {
+      title: formData.title.trim(),
+      category: formData.category,
+      listingType,
+      price: Number(formData.price),
+      rentalPeriod: listingType === 'rent' ? formData.rentalPeriod : 'flat purchase',
+      deposit: listingType === 'rent' && formData.deposit ? Number(formData.deposit) : 0,
+      condition: formData.condition,
+      location: formData.location.trim() || 'Student Union / Quad',
+      description: formData.description.trim(),
+      images: [formData.imageUrl || PRESET_IMAGES[0].url],
+      contactInfo: {
+        ...(editingItem?.contactInfo || {}),
+        preferredMethod: formData.preferredMethod,
+      },
+    };
 
-      onItemCreated?.();
+    try {
+      if (isEditing) {
+        const res = await api.marketplace.update(editingItem._id, payload);
+        toast.success('Marketplace listing updated!');
+        onItemCreated?.(res.item, true);
+      } else {
+        const res = await api.marketplace.create(payload);
+        toast.success('Listing published to Campus Marketplace!');
+        onItemCreated?.(res.item, false);
+      }
       onClose();
     } catch (err) {
-      setError(err.message || 'Failed to create listing');
+      setError(err.message || `Failed to ${isEditing ? 'update' : 'create'} listing`);
     } finally {
       setSubmitting(false);
     }
@@ -89,8 +130,12 @@ export const CreateMarketplaceModal = ({ isOpen, onClose, onItemCreated }) => {
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
           <div>
-            <h2 className="text-base font-bold text-slate-900">List an Item on Campus</h2>
-            <p className="text-xs text-slate-500">Peer-to-peer buy, sell, or rent with fellow students</p>
+            <h2 className="text-base font-bold text-slate-900">
+              {isEditing ? 'Edit Marketplace Listing' : 'List an Item on Campus'}
+            </h2>
+            <p className="text-xs text-slate-500">
+              Peer-to-peer buy, sell, or rent with fellow students
+            </p>
           </div>
           <button
             onClick={onClose}
@@ -327,7 +372,13 @@ export const CreateMarketplaceModal = ({ isOpen, onClose, onItemCreated }) => {
               disabled={submitting}
               className="px-5 py-2 text-xs font-bold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-xs disabled:opacity-50"
             >
-              {submitting ? 'Publishing...' : 'Publish Listing'}
+              {submitting
+                ? isEditing
+                  ? 'Saving...'
+                  : 'Publishing...'
+                : isEditing
+                ? 'Save Changes'
+                : 'Publish Listing'}
             </button>
           </div>
         </form>

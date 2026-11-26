@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { Badge } from '../components/Badge';
 import {
   MapPin,
-  Calendar,
   Eye,
   ShieldCheck,
   MessageSquare,
@@ -13,37 +13,58 @@ import {
   Share2,
   AlertCircle,
   CheckCircle,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
 
-export const MarketplaceDetailPage = ({ onContact }) => {
+export const MarketplaceDetailPage = ({ onContact, onEditListing }) => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { toast } = useToast();
   const [item, setItem] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const fetchItem = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await api.marketplace.getById(id);
+      setItem(data.item);
+    } catch (err) {
+      setError('Listing not found or has been removed.');
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
 
   useEffect(() => {
-    const fetchItem = async () => {
-      setLoading(true);
-      try {
-        const data = await api.marketplace.getById(id);
-        setItem(data.item);
-      } catch (err) {
-        setError('Listing not found or has been removed.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchItem();
-  }, [id]);
+    const handleUpdated = () => fetchItem();
+    window.addEventListener('campuscircle:itemUpdated', handleUpdated);
+    return () => window.removeEventListener('campuscircle:itemUpdated', handleUpdated);
+  }, [fetchItem]);
 
   const handleShare = () => {
     navigator.clipboard.writeText(window.location.href);
     setCopied(true);
+    toast.success('Listing link copied!');
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    try {
+      await api.marketplace.delete(item._id);
+      toast.success('Listing deleted.');
+      navigate('/marketplace');
+    } catch (err) {
+      toast.error(err.message || 'Failed to delete listing');
+      setDeleting(false);
+    }
   };
 
   if (loading) {
@@ -72,11 +93,13 @@ export const MarketplaceDetailPage = ({ onContact }) => {
 
   const isRent = item.listingType === 'rent';
   const seller = item.seller || {};
+  const sellerId = typeof item.seller === 'object' ? item.seller?._id : item.seller;
+  const isOwner = user && (String(user.id) === String(sellerId) || user.role === 'admin');
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
-      {/* Back button & share */}
-      <div className="flex items-center justify-between">
+      {/* Back button & actions */}
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <Link
           to="/marketplace"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition"
@@ -84,31 +107,72 @@ export const MarketplaceDetailPage = ({ onContact }) => {
           <ArrowLeft className="w-4 h-4" /> Back to Marketplace
         </Link>
 
-        <button
-          onClick={handleShare}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 transition text-slate-700"
-        >
-          {copied ? <CheckCircle className="w-3.5 h-3.5 text-emerald-600" /> : <Share2 className="w-3.5 h-3.5" />}
-          {copied ? 'Link Copied!' : 'Share'}
-        </button>
+        <div className="flex items-center gap-2">
+          {isOwner && (
+            <>
+              <button
+                onClick={() => onEditListing?.(item)}
+                className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 transition text-slate-700"
+              >
+                <Pencil className="w-3.5 h-3.5" /> Edit
+              </button>
+              {confirmDelete ? (
+                <div className="inline-flex items-center gap-1">
+                  <button
+                    disabled={deleting}
+                    onClick={handleDelete}
+                    className="text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50"
+                  >
+                    {deleting ? 'Deleting...' : 'Confirm Delete'}
+                  </button>
+                  <button
+                    onClick={() => setConfirmDelete(false)}
+                    className="text-xs font-semibold px-2 py-1.5 text-slate-500 hover:text-slate-800"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={() => setConfirmDelete(true)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 transition text-rose-700"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> Delete
+                </button>
+              )}
+            </>
+          )}
+
+          <button
+            onClick={handleShare}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 transition text-slate-700"
+          >
+            {copied ? <CheckCircle className="w-3.5 h-3.5 text-emerald-600" /> : <Share2 className="w-3.5 h-3.5" />}
+            {copied ? 'Link Copied!' : 'Share'}
+          </button>
+        </div>
       </div>
 
       {/* Main Detail Grid */}
       <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-2">
-        {/* Photo Gallery */}
         <div className="bg-slate-100 relative min-h-[350px] flex items-center justify-center overflow-hidden">
           <img
             src={item.images?.[0] || 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=800&q=80'}
             alt={item.title}
             className="w-full h-full object-cover max-h-[500px]"
           />
-          <div className="absolute top-4 left-4 flex gap-2">
+          <div className="absolute top-4 left-4 flex gap-2 flex-wrap">
             <Badge variant={isRent ? 'rent' : 'buy'} size="md">
               {isRent ? 'Available for Rent' : 'Available for Sale'}
             </Badge>
             <Badge variant="default" size="md" className="bg-white/90 backdrop-blur-md">
               {item.condition}
             </Badge>
+            {item.status && item.status !== 'active' && (
+              <Badge variant="resolved" size="md">
+                {item.status.toUpperCase()}
+              </Badge>
+            )}
           </div>
 
           <div className="absolute bottom-4 right-4 bg-slate-900/70 backdrop-blur-md text-white text-xs px-2.5 py-1 rounded-full flex items-center gap-1 font-medium">
@@ -117,7 +181,6 @@ export const MarketplaceDetailPage = ({ onContact }) => {
           </div>
         </div>
 
-        {/* Content details */}
         <div className="p-6 sm:p-8 flex flex-col justify-between space-y-6">
           <div className="space-y-4">
             <div>
@@ -137,7 +200,6 @@ export const MarketplaceDetailPage = ({ onContact }) => {
               </div>
             </div>
 
-            {/* Price Box */}
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-baseline justify-between">
               <div>
                 <span className="text-3xl font-black text-slate-900">₹{item.price}</span>
@@ -155,7 +217,6 @@ export const MarketplaceDetailPage = ({ onContact }) => {
               )}
             </div>
 
-            {/* Description */}
             <div className="space-y-2">
               <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
                 Description & Notes
@@ -166,7 +227,6 @@ export const MarketplaceDetailPage = ({ onContact }) => {
             </div>
           </div>
 
-          {/* Seller Profile & Contact CTA */}
           <div className="pt-6 border-t border-slate-100 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -182,7 +242,7 @@ export const MarketplaceDetailPage = ({ onContact }) => {
               </div>
 
               <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
-                Verified Student
+                Campus Member
               </span>
             </div>
 
