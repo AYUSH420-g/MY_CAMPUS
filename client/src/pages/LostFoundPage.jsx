@@ -1,14 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { api } from '../services/api';
 import { LostFoundCard } from '../components/LostFoundCard';
 import {
   Search,
   Sparkles,
   AlertCircle,
-  CheckCircle2,
-  Filter,
   PlusCircle,
   HelpCircle,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 
 const CATEGORIES = [
@@ -21,6 +21,8 @@ const CATEGORIES = [
   'Keys & Keychains',
   'Clothing & Accessories',
   'Bags & Backpacks',
+  'Sports Equipment',
+  'Other',
 ];
 
 export const LostFoundPage = ({ onOpenReportModal, onOpenMatches }) => {
@@ -29,18 +31,23 @@ export const LostFoundPage = ({ onOpenReportModal, onOpenMatches }) => {
   const [search, setSearch] = useState('');
   const [selectedType, setSelectedType] = useState('all'); // 'all' | 'lost' | 'found' | 'resolved'
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
 
-  const fetchItems = async () => {
+  const fetchItems = useCallback(async (targetPage = page) => {
     setLoading(true);
     try {
       const params = {
         category: selectedCategory,
-        search,
+        search: search.trim(),
+        page: targetPage,
+        limit: 12,
       };
 
       if (selectedType === 'lost' || selectedType === 'found') {
         params.type = selectedType;
-        params.status = 'open';
+        params.status = 'active';
       } else if (selectedType === 'resolved') {
         params.status = 'resolved';
       } else {
@@ -49,20 +56,35 @@ export const LostFoundPage = ({ onOpenReportModal, onOpenMatches }) => {
 
       const data = await api.lostFound.getAll(params);
       setItems(data.items || []);
+      setTotalPages(data.totalPages || 1);
+      setTotal(data.total || 0);
     } catch (err) {
       console.error('Failed to fetch lost/found items:', err);
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedType, selectedCategory, search, page]);
 
   useEffect(() => {
-    fetchItems();
-  }, [selectedType, selectedCategory]);
+    fetchItems(page);
+  }, [selectedType, selectedCategory, page]);
+
+  useEffect(() => {
+    const refresh = () => fetchItems(1);
+    window.addEventListener('campuscircle:itemCreated', refresh);
+    window.addEventListener('campuscircle:itemUpdated', refresh);
+    window.addEventListener('campuscircle:itemResolved', refresh);
+    return () => {
+      window.removeEventListener('campuscircle:itemCreated', refresh);
+      window.removeEventListener('campuscircle:itemUpdated', refresh);
+      window.removeEventListener('campuscircle:itemResolved', refresh);
+    };
+  }, [fetchItems]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    fetchItems();
+    setPage(1);
+    fetchItems(1);
   };
 
   return (
@@ -72,13 +94,13 @@ export const LostFoundPage = ({ onOpenReportModal, onOpenMatches }) => {
         <div className="space-y-2 max-w-xl">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-teal-200 text-xs font-semibold backdrop-blur-xs">
             <Sparkles className="w-3.5 h-3.5 text-teal-300" />
-            <span>AI Automated Matching Engine</span>
+            <span>Heuristic Automated Matching Engine</span>
           </div>
           <h1 className="text-2xl sm:text-4xl font-black tracking-tight">
             Smart Campus Lost & Found
           </h1>
           <p className="text-xs sm:text-sm text-teal-100 leading-relaxed">
-            Report lost possessions or items you stumbled upon. CampusCircle auto-matches categories, location proximity, and keyword tags with explainable confidence scores.
+            Report lost possessions or items you stumbled upon. CampusCircle auto-matches categories, building proximity, and stemmed keywords with explainable confidence scores.
           </p>
         </div>
 
@@ -103,7 +125,6 @@ export const LostFoundPage = ({ onOpenReportModal, onOpenMatches }) => {
       {/* Filter and Search Bar */}
       <div className="space-y-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs">
         <div className="flex flex-col sm:flex-row gap-3">
-          {/* Search bar */}
           <form onSubmit={handleSearchSubmit} className="relative flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
             <input
@@ -124,7 +145,10 @@ export const LostFoundPage = ({ onOpenReportModal, onOpenMatches }) => {
           {/* Type Toggle Buttons */}
           <div className="flex p-1 bg-slate-100 rounded-xl shrink-0 overflow-x-auto">
             <button
-              onClick={() => setSelectedType('all')}
+              onClick={() => {
+                setSelectedType('all');
+                setPage(1);
+              }}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
                 selectedType === 'all'
                   ? 'bg-white text-slate-900 shadow-xs'
@@ -134,7 +158,10 @@ export const LostFoundPage = ({ onOpenReportModal, onOpenMatches }) => {
               All Items
             </button>
             <button
-              onClick={() => setSelectedType('lost')}
+              onClick={() => {
+                setSelectedType('lost');
+                setPage(1);
+              }}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
                 selectedType === 'lost'
                   ? 'bg-rose-600 text-white shadow-xs'
@@ -144,7 +171,10 @@ export const LostFoundPage = ({ onOpenReportModal, onOpenMatches }) => {
               Lost Only
             </button>
             <button
-              onClick={() => setSelectedType('found')}
+              onClick={() => {
+                setSelectedType('found');
+                setPage(1);
+              }}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
                 selectedType === 'found'
                   ? 'bg-teal-600 text-white shadow-xs'
@@ -154,7 +184,10 @@ export const LostFoundPage = ({ onOpenReportModal, onOpenMatches }) => {
               Found Only
             </button>
             <button
-              onClick={() => setSelectedType('resolved')}
+              onClick={() => {
+                setSelectedType('resolved');
+                setPage(1);
+              }}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
                 selectedType === 'resolved'
                   ? 'bg-purple-600 text-white shadow-xs'
@@ -167,20 +200,29 @@ export const LostFoundPage = ({ onOpenReportModal, onOpenMatches }) => {
         </div>
 
         {/* Category Filter Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-1 no-scrollbar">
-          {CATEGORIES.map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setSelectedCategory(cat)}
-              className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition ${
-                selectedCategory === cat
-                  ? 'bg-teal-600 text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-1 no-scrollbar">
+            {CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                onClick={() => {
+                  setSelectedCategory(cat);
+                  setPage(1);
+                }}
+                className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition ${
+                  selectedCategory === cat
+                    ? 'bg-teal-600 text-white shadow-xs'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          <span className="text-[11px] font-semibold text-slate-400 shrink-0 hidden sm:inline">
+            {total} {total === 1 ? 'report' : 'reports'}
+          </span>
         </div>
       </div>
 
@@ -188,7 +230,7 @@ export const LostFoundPage = ({ onOpenReportModal, onOpenMatches }) => {
       {loading ? (
         <div className="py-20 text-center space-y-3">
           <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-teal-600 mx-auto"></div>
-          <p className="text-xs font-medium text-slate-500">Checking lost & found reports...</p>
+          <p className="text-xs font-medium text-slate-500">Checking lost &amp; found reports...</p>
         </div>
       ) : items.length === 0 ? (
         <div className="bg-white rounded-3xl p-12 text-center border border-slate-200 space-y-4">
@@ -198,7 +240,7 @@ export const LostFoundPage = ({ onOpenReportModal, onOpenMatches }) => {
           <div>
             <h3 className="text-base font-bold text-slate-800">No lost or found items found</h3>
             <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-              Nothing currently reported matching your query. Have you lost or found something? Log it to activate the auto-matcher!
+              Nothing currently reported matching your query. Log a report to activate the auto-matcher!
             </p>
           </div>
           <div className="flex justify-center gap-2">
@@ -217,15 +259,39 @@ export const LostFoundPage = ({ onOpenReportModal, onOpenMatches }) => {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {items.map((item) => (
-            <LostFoundCard
-              key={item._id}
-              item={item}
-              onOpenMatches={onOpenMatches}
-            />
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {items.map((item) => (
+              <LostFoundCard
+                key={item._id}
+                item={item}
+                onOpenMatches={onOpenMatches}
+              />
+            ))}
+          </div>
+
+          {totalPages > 1 && (
+            <div className="flex items-center justify-center gap-3 pt-4">
+              <button
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+              >
+                <ChevronLeft className="w-4 h-4" /> Prev
+              </button>
+              <span className="text-xs font-semibold text-slate-600">
+                Page {page} of {totalPages}
+              </span>
+              <button
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+              >
+                Next <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

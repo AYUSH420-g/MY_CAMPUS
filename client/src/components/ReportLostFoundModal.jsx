@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { X, Sparkles, MapPin, Calendar, Tag, ShieldCheck } from 'lucide-react';
+import { useToast } from '../context/ToastContext';
+import { X, Sparkles } from 'lucide-react';
 
 const CATEGORIES = [
   'Electronics & Gadgets',
@@ -25,21 +26,56 @@ const PRESETS = [
   { label: 'Notebook', url: 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=800&q=80' },
 ];
 
-export const ReportLostFoundModal = ({ isOpen, onClose, onItemReported, initialType = 'lost' }) => {
+const getDefaultForm = () => ({
+  title: '',
+  category: 'Electronics & Gadgets',
+  location: '',
+  dateOccurred: new Date().toISOString().split('T')[0],
+  description: '',
+  identifyingMarks: '',
+  tagsString: '',
+  imageUrl: PRESETS[0].url,
+});
+
+export const ReportLostFoundModal = ({
+  isOpen,
+  onClose,
+  onItemReported,
+  initialType = 'lost',
+  editingItem = null,
+}) => {
   const { isAuthenticated, demoLogin } = useAuth();
+  const { toast } = useToast();
+  const isEditing = Boolean(editingItem?._id);
+
   const [reportType, setReportType] = useState(initialType);
-  const [formData, setFormData] = useState({
-    title: '',
-    category: 'Electronics & Gadgets',
-    location: '',
-    dateOccurred: new Date().toISOString().split('T')[0],
-    description: '',
-    identifyingMarks: '',
-    tagsString: '',
-    imageUrl: PRESETS[0].url,
-  });
+  const [formData, setFormData] = useState(getDefaultForm);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  // Sync reportType and form state whenever the modal opens or target item changes
+  useEffect(() => {
+    if (!isOpen) return;
+    setError('');
+    if (editingItem) {
+      setReportType(editingItem.type || 'lost');
+      setFormData({
+        title: editingItem.title || '',
+        category: editingItem.category || 'Electronics & Gadgets',
+        location: editingItem.location || '',
+        dateOccurred: editingItem.dateOccurred
+          ? new Date(editingItem.dateOccurred).toISOString().split('T')[0]
+          : new Date().toISOString().split('T')[0],
+        description: editingItem.description || '',
+        identifyingMarks: editingItem.identifyingMarks || '',
+        tagsString: Array.isArray(editingItem.tags) ? editingItem.tags.join(', ') : '',
+        imageUrl: editingItem.images?.[0] || PRESETS[0].url,
+      });
+    } else {
+      setReportType(initialType || 'lost');
+      setFormData(getDefaultForm());
+    }
+  }, [isOpen, initialType, editingItem]);
 
   if (!isOpen) return null;
 
@@ -50,7 +86,7 @@ export const ReportLostFoundModal = ({ isOpen, onClose, onItemReported, initialT
       return;
     }
 
-    if (!formData.title || !formData.location || !formData.description) {
+    if (!formData.title.trim() || !formData.location.trim() || !formData.description.trim()) {
       setError('Please fill in title, location, and description.');
       return;
     }
@@ -66,19 +102,39 @@ export const ReportLostFoundModal = ({ isOpen, onClose, onItemReported, initialT
             .filter(Boolean)
         : [];
 
-      const res = await api.lostFound.create({
-        type: reportType,
-        title: formData.title,
-        category: formData.category,
-        location: formData.location,
-        dateOccurred: new Date(formData.dateOccurred),
-        description: formData.description,
-        identifyingMarks: formData.identifyingMarks,
-        tags,
-        images: [formData.imageUrl || PRESETS[0].url],
-      });
+      if (isEditing) {
+        const res = await api.lostFound.update(editingItem._id, {
+          title: formData.title.trim(),
+          category: formData.category,
+          location: formData.location.trim(),
+          dateOccurred: new Date(formData.dateOccurred),
+          description: formData.description.trim(),
+          identifyingMarks: formData.identifyingMarks.trim(),
+          tags,
+          images: [formData.imageUrl || PRESETS[0].url],
+        });
+        toast.success('Incident report updated!');
+        onItemReported?.(res.item, [], true);
+      } else {
+        const res = await api.lostFound.create({
+          type: reportType,
+          title: formData.title.trim(),
+          category: formData.category,
+          location: formData.location.trim(),
+          dateOccurred: new Date(formData.dateOccurred),
+          description: formData.description.trim(),
+          identifyingMarks: formData.identifyingMarks.trim(),
+          tags,
+          images: [formData.imageUrl || PRESETS[0].url],
+        });
+        toast.success(
+          res.potentialMatchesCount > 0
+            ? `Report logged! Found ${res.potentialMatchesCount} potential auto-match(es).`
+            : `${reportType === 'lost' ? 'Lost' : 'Found'} item report submitted!`
+        );
+        onItemReported?.(res.item, res.topMatches, false);
+      }
 
-      onItemReported?.(res.item, res.topMatches);
       onClose();
     } catch (err) {
       setError(err.message || 'Failed to submit report');
@@ -100,13 +156,17 @@ export const ReportLostFoundModal = ({ isOpen, onClose, onItemReported, initialT
         >
           <div>
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              {isLost ? 'Report a Lost Item' : 'Report a Found Item'}
+              {isEditing
+                ? `Edit ${isLost ? 'Lost' : 'Found'} Report`
+                : isLost
+                ? 'Report a Lost Item'
+                : 'Report a Found Item'}
               <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-white text-slate-700 shadow-2xs">
                 Auto-Matched
               </span>
             </h2>
             <p className="text-xs text-slate-500">
-              CampusCircle will immediately search for potential counterpart matches
+              CampusCircle automatically searches for potential counterpart matches
             </p>
           </div>
           <button
@@ -117,33 +177,35 @@ export const ReportLostFoundModal = ({ isOpen, onClose, onItemReported, initialT
           </button>
         </div>
 
-        {/* Toggle Lost vs Found */}
-        <div className="p-4 bg-slate-50/50 border-b border-slate-100 flex gap-2">
-          <button
-            type="button"
-            onClick={() => setReportType('lost')}
-            className={`flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${
-              isLost
-                ? 'bg-rose-600 text-white shadow-xs'
-                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            <span className="w-2 h-2 rounded-full bg-white" />
-            I Lost Something
-          </button>
-          <button
-            type="button"
-            onClick={() => setReportType('found')}
-            className={`flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${
-              !isLost
-                ? 'bg-teal-600 text-white shadow-xs'
-                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            <span className="w-2 h-2 rounded-full bg-white" />
-            I Found Something
-          </button>
-        </div>
+        {/* Toggle Lost vs Found (only when creating new) */}
+        {!isEditing && (
+          <div className="p-4 bg-slate-50/50 border-b border-slate-100 flex gap-2">
+            <button
+              type="button"
+              onClick={() => setReportType('lost')}
+              className={`flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${
+                isLost
+                  ? 'bg-rose-600 text-white shadow-xs'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <span className="w-2 h-2 rounded-full bg-white" />
+              I Lost Something
+            </button>
+            <button
+              type="button"
+              onClick={() => setReportType('found')}
+              className={`flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${
+                !isLost
+                  ? 'bg-teal-600 text-white shadow-xs'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <span className="w-2 h-2 rounded-full bg-white" />
+              I Found Something
+            </button>
+          </div>
+        )}
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto flex-1 space-y-4">
@@ -284,12 +346,14 @@ export const ReportLostFoundModal = ({ isOpen, onClose, onItemReported, initialT
           </div>
 
           {/* Auto-matcher banner */}
-          <div className="p-3 bg-teal-50 border border-teal-200 rounded-xl flex items-center gap-2 text-xs text-teal-800">
-            <Sparkles className="w-4 h-4 text-teal-600 shrink-0" />
-            <span>
-              Once submitted, our smart engine will instantly run match analysis against all active {isLost ? 'found' : 'lost'} logs.
-            </span>
-          </div>
+          {!isEditing && (
+            <div className="p-3 bg-teal-50 border border-teal-200 rounded-xl flex items-center gap-2 text-xs text-teal-800">
+              <Sparkles className="w-4 h-4 text-teal-600 shrink-0" />
+              <span>
+                Once submitted, our smart engine will instantly run match analysis against all active {isLost ? 'found' : 'lost'} logs.
+              </span>
+            </div>
+          )}
 
           {/* Action buttons */}
           <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
@@ -307,7 +371,13 @@ export const ReportLostFoundModal = ({ isOpen, onClose, onItemReported, initialT
                 isLost ? 'bg-rose-600 hover:bg-rose-700' : 'bg-teal-600 hover:bg-teal-700'
               }`}
             >
-              {submitting ? 'Submitting Report...' : `Submit ${isLost ? 'Lost' : 'Found'} Report`}
+              {submitting
+                ? isEditing
+                  ? 'Saving...'
+                  : 'Submitting Report...'
+                : isEditing
+                ? 'Save Changes'
+                : `Submit ${isLost ? 'Lost' : 'Found'} Report`}
             </button>
           </div>
         </form>

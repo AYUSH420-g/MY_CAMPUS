@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { Badge } from './Badge';
 import {
   Sparkles,
@@ -9,22 +10,26 @@ import {
   Calendar,
   CheckCircle,
   ExternalLink,
-  MessageCircle,
   AlertTriangle,
-  ArrowRight,
+  ShieldAlert,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export const MatchModal = ({ item, isOpen, onClose, onResolved }) => {
   const { user } = useAuth();
+  const { toast } = useToast();
   const [matches, setMatches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [confirmingId, setConfirmingId] = useState(null);
   const [resolvingId, setResolvingId] = useState(null);
   const [resolvedSuccess, setResolvedSuccess] = useState(false);
 
   useEffect(() => {
     if (!item?._id || !isOpen) return;
+
+    setResolvedSuccess(false);
+    setConfirmingId(null);
 
     const fetchMatches = async () => {
       setLoading(true);
@@ -47,24 +52,25 @@ export const MatchModal = ({ item, isOpen, onClose, onResolved }) => {
 
   const isLost = item.type === 'lost';
   const counterpartName = isLost ? 'Found' : 'Lost';
+  const reporterId = typeof item.reporter === 'object' ? item.reporter?._id : item.reporter;
+  const canResolve =
+    user && (String(user.id) === String(reporterId) || user.role === 'admin') && item.status !== 'resolved';
 
   const handleConfirmMatch = async (matchedCandidateId) => {
-    if (!window.confirm('Mark these items as matched and successfully recovered?')) {
-      return;
-    }
-
     setResolvingId(matchedCandidateId);
     try {
       await api.lostFound.resolveMatch(item._id, {
         matchedWithId: matchedCandidateId,
       });
       setResolvedSuccess(true);
+      setConfirmingId(null);
+      toast.success('Match confirmed and both reports marked resolved!');
       onResolved?.();
       setTimeout(() => {
         onClose();
-      }, 1800);
+      }, 1500);
     } catch (err) {
-      alert(err.message || 'Failed to resolve match');
+      toast.error(err.message || 'Failed to resolve match');
     } finally {
       setResolvingId(null);
     }
@@ -83,7 +89,7 @@ export const MatchModal = ({ item, isOpen, onClose, onResolved }) => {
               <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 Smart Auto-Matcher
                 <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                  AI Scoring Engine
+                  Heuristic Scoring Engine
                 </span>
               </h2>
               <p className="text-xs text-slate-500">
@@ -100,13 +106,13 @@ export const MatchModal = ({ item, isOpen, onClose, onResolved }) => {
         </div>
 
         {/* Selected Target Item Summary */}
-        <div className="px-6 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs">
-          <div>
-            <span className="text-slate-400 font-medium">Your Item: </span>
+        <div className="px-6 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2 text-xs">
+          <div className="truncate">
+            <span className="text-slate-400 font-medium">Target Report: </span>
             <span className="font-bold text-slate-800">{item.title}</span>
             <span className="text-slate-400 ml-2">({item.location})</span>
           </div>
-          <Badge variant={isLost ? 'lost' : 'found'}>
+          <Badge variant={isLost ? 'lost' : 'found'} className="shrink-0">
             {isLost ? 'Reported Lost' : 'Reported Found'}
           </Badge>
         </div>
@@ -118,11 +124,9 @@ export const MatchModal = ({ item, isOpen, onClose, onResolved }) => {
               <div className="w-14 h-14 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto animate-bounce">
                 <CheckCircle className="w-8 h-8" />
               </div>
-              <h3 className="text-lg font-bold text-slate-900">
-                Match Confirmed & Resolved!
-              </h3>
+              <h3 className="text-lg font-bold text-slate-900">Match Confirmed & Resolved!</h3>
               <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                Both items have been marked as successfully matched. Great job helping keep our campus connected!
+                Both reports have been linked and marked as resolved.
               </p>
             </div>
           ) : loading ? (
@@ -141,17 +145,26 @@ export const MatchModal = ({ item, isOpen, onClose, onResolved }) => {
               </div>
               <h3 className="text-sm font-bold text-slate-800">No counterpart matches yet</h3>
               <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                We couldn't find an existing {counterpartName.toLowerCase()} item matching these exact categories or keywords. CampusCircle will continue evaluating newly reported items automatically!
+                We couldn&apos;t find an active {counterpartName.toLowerCase()} item matching these categories or keywords yet.
               </p>
             </div>
           ) : (
             <div className="space-y-4">
               <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-                <span>{matches.length} Potential Counterpart {matches.length === 1 ? 'Match' : 'Matches'} Found</span>
+                <span>
+                  {matches.length} Potential Counterpart {matches.length === 1 ? 'Match' : 'Matches'} Found
+                </span>
                 <span className="text-emerald-700 font-semibold">Ranked by Match Score</span>
               </div>
 
-              {matches.map(({ item: candidate, score, confidence, reasons }) => {
+              {!canResolve && item.status !== 'resolved' && (
+                <div className="p-2.5 rounded-xl bg-slate-100 text-slate-600 text-[11px] flex items-center gap-2">
+                  <ShieldAlert className="w-4 h-4 text-slate-500 shrink-0" />
+                  <span>Only the student who filed this report can confirm a match and mark it resolved.</span>
+                </div>
+              )}
+
+              {matches.map(({ item: candidate, score, reasons, breakdown }) => {
                 const isHigh = score >= 70;
                 const isMedium = score >= 45 && score < 70;
 
@@ -167,9 +180,8 @@ export const MatchModal = ({ item, isOpen, onClose, onResolved }) => {
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <div>
-                        {/* Score Indicator */}
-                        <div className="flex items-center gap-2 mb-1.5">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 mb-1.5 flex-wrap">
                           <span
                             className={`inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-0.5 rounded-full ${
                               isHigh
@@ -192,8 +204,8 @@ export const MatchModal = ({ item, isOpen, onClose, onResolved }) => {
                           onClick={onClose}
                           className="text-sm font-bold text-slate-900 hover:text-emerald-700 transition flex items-center gap-1 group"
                         >
-                          {candidate.title}
-                          <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100 transition" />
+                          <span className="truncate">{candidate.title}</span>
+                          <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100 transition shrink-0" />
                         </Link>
 
                         <p className="text-xs text-slate-600 mt-1 line-clamp-2">
@@ -217,7 +229,6 @@ export const MatchModal = ({ item, isOpen, onClose, onResolved }) => {
                         </div>
                       </div>
 
-                      {/* Candidate Photo */}
                       {candidate.images?.[0] && (
                         <img
                           src={candidate.images[0]}
@@ -226,6 +237,28 @@ export const MatchModal = ({ item, isOpen, onClose, onResolved }) => {
                         />
                       )}
                     </div>
+
+                    {/* Score breakdown pills */}
+                    {breakdown && (
+                      <div className="mt-3 grid grid-cols-4 gap-1.5 text-[10px]">
+                        <div className="bg-white/90 border border-slate-200/80 rounded-lg px-2 py-1 text-center">
+                          <span className="text-slate-400 block">Category</span>
+                          <span className="font-bold text-slate-800">{breakdown.category}/35</span>
+                        </div>
+                        <div className="bg-white/90 border border-slate-200/80 rounded-lg px-2 py-1 text-center">
+                          <span className="text-slate-400 block">Keywords</span>
+                          <span className="font-bold text-slate-800">{breakdown.textual}/35</span>
+                        </div>
+                        <div className="bg-white/90 border border-slate-200/80 rounded-lg px-2 py-1 text-center">
+                          <span className="text-slate-400 block">Location</span>
+                          <span className="font-bold text-slate-800">{breakdown.location}/20</span>
+                        </div>
+                        <div className="bg-white/90 border border-slate-200/80 rounded-lg px-2 py-1 text-center">
+                          <span className="text-slate-400 block">Recency</span>
+                          <span className="font-bold text-slate-800">{breakdown.temporal}/10</span>
+                        </div>
+                      </div>
+                    )}
 
                     {/* Explainable Match Factors */}
                     {reasons && reasons.length > 0 && (
@@ -247,15 +280,15 @@ export const MatchModal = ({ item, isOpen, onClose, onResolved }) => {
                     )}
 
                     {/* Actions */}
-                    <div className="mt-3 pt-2.5 flex items-center justify-between border-t border-slate-200/60 text-xs">
-                      <div className="flex items-center gap-1.5 text-slate-500">
+                    <div className="mt-3 pt-2.5 flex items-center justify-between border-t border-slate-200/60 text-xs gap-2">
+                      <div className="flex items-center gap-1.5 text-slate-500 truncate">
                         <span>Reported by:</span>
                         <span className="font-semibold text-slate-700">
                           {candidate.reporter?.name || 'Fellow Student'}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 shrink-0">
                         <Link
                           to={`/lost-and-found/${candidate._id}`}
                           onClick={onClose}
@@ -263,14 +296,32 @@ export const MatchModal = ({ item, isOpen, onClose, onResolved }) => {
                         >
                           Inspect Item
                         </Link>
-                        <button
-                          disabled={resolvingId === candidate._id}
-                          onClick={() => handleConfirmMatch(candidate._id)}
-                          className="flex items-center gap-1 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition shadow-xs disabled:opacity-50"
-                        >
-                          <CheckCircle className="w-3.5 h-3.5" />
-                          <span>{resolvingId === candidate._id ? 'Resolving...' : 'Confirm Match'}</span>
-                        </button>
+                        {canResolve &&
+                          (confirmingId === candidate._id ? (
+                            <div className="flex items-center gap-1">
+                              <button
+                                disabled={resolvingId === candidate._id}
+                                onClick={() => handleConfirmMatch(candidate._id)}
+                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition disabled:opacity-50"
+                              >
+                                {resolvingId === candidate._id ? 'Resolving...' : 'Yes, Resolve'}
+                              </button>
+                              <button
+                                onClick={() => setConfirmingId(null)}
+                                className="px-2 py-1 text-xs text-slate-500 hover:text-slate-800"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              onClick={() => setConfirmingId(candidate._id)}
+                              className="flex items-center gap-1 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition shadow-xs"
+                            >
+                              <CheckCircle className="w-3.5 h-3.5" />
+                              <span>Confirm Match</span>
+                            </button>
+                          ))}
                       </div>
                     </div>
                   </div>
@@ -282,7 +333,7 @@ export const MatchModal = ({ item, isOpen, onClose, onResolved }) => {
 
         {/* Footer */}
         <div className="px-6 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs text-slate-500">
-          <span>AI match confidence derived from category, NLP stem overlap, and campus proximity.</span>
+          <span>Match confidence derived from category, stemmed keywords, building proximity & recency.</span>
           <button
             onClick={onClose}
             className="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-white transition font-medium"
