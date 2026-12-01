@@ -1,20 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { ItemCard } from '../components/ItemCard';
 import { LostFoundCard } from '../components/LostFoundCard';
 import {
-  Compass,
   ShoppingBag,
   Search,
   Sparkles,
   ArrowRight,
-  ShieldCheck,
-  RefreshCw,
-  Zap,
-  BookOpen,
-  Cpu,
-  Coffee,
   CheckCircle2,
 } from 'lucide-react';
 
@@ -22,36 +15,50 @@ export const Home = ({ onOpenPostModal, onOpenReportModal, onOpenMatches, onCont
   const [stats, setStats] = useState(null);
   const [marketplaceItems, setMarketplaceItems] = useState([]);
   const [lostFoundItems, setLostFoundItems] = useState([]);
-  const [activeTab, setActiveTab] = useState('marketplace'); // 'marketplace' | 'lostfound'
+  const [activeTab, setActiveTab] = useState('marketplace');
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const loadHomeData = async () => {
-      try {
-        const [statsData, marketData, lostFoundData] = await Promise.all([
-          api.stats.get().catch(() => ({ stats: {} })),
-          api.marketplace.getAll({ limit: 6, status: 'active' }).catch(() => ({ items: [] })),
-          api.lostFound.getAll({ limit: 6, status: 'open' }).catch(() => ({ items: [] })),
-        ]);
+  const loadHomeData = useCallback(async () => {
+    try {
+      const [statsData, marketData, lostFoundData] = await Promise.all([
+        api.stats.get().catch(() => ({ stats: null })),
+        api.marketplace.getAll({ limit: 6, status: 'active' }).catch(() => ({ items: [] })),
+        api.lostFound.getAll({ limit: 6, status: 'active' }).catch(() => ({ items: [] })),
+      ]);
 
-        setStats(statsData.stats || {});
-        setMarketplaceItems(marketData.items || []);
-        setLostFoundItems(lostFoundData.items || []);
-      } catch (err) {
-        console.error('Failed to load homepage data:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadHomeData();
+      setStats(statsData.stats || null);
+      setMarketplaceItems(marketData.items || []);
+      setLostFoundItems(lostFoundData.items || []);
+    } catch (err) {
+      console.error('Failed to load homepage data:', err);
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    loadHomeData();
+
+    const refresh = () => loadHomeData();
+    window.addEventListener('campuscircle:itemCreated', refresh);
+    window.addEventListener('campuscircle:itemUpdated', refresh);
+    window.addEventListener('campuscircle:itemResolved', refresh);
+
+    return () => {
+      window.removeEventListener('campuscircle:itemCreated', refresh);
+      window.removeEventListener('campuscircle:itemUpdated', refresh);
+      window.removeEventListener('campuscircle:itemResolved', refresh);
+    };
+  }, [loadHomeData]);
+
+  const activeLostFoundCount = stats
+    ? (stats.totalLost ?? 0) + (stats.totalFound ?? 0)
+    : '—';
 
   return (
     <div className="space-y-16">
       {/* Hero Section */}
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 text-white p-8 sm:p-12 lg:p-16 shadow-xl border border-slate-800">
-        {/* Subtle background glow */}
         <div className="absolute top-0 right-1/4 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-1/4 w-96 h-96 bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />
 
@@ -103,37 +110,36 @@ export const Home = ({ onOpenPostModal, onOpenReportModal, onOpenMatches, onCont
         <div className="mt-12 pt-8 border-t border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-6">
           <div>
             <p className="text-2xl sm:text-3xl font-extrabold text-white">
-              {stats?.activeListings ?? 6}
+              {stats ? (stats.activeListings ?? 0) : '—'}
             </p>
             <p className="text-xs text-slate-400 mt-0.5">Active Campus Listings</p>
           </div>
 
           <div>
             <p className="text-2xl sm:text-3xl font-extrabold text-emerald-400">
-              {stats?.forRentListings ?? 3}
+              {stats ? (stats.forRentListings ?? 0) : '—'}
             </p>
             <p className="text-xs text-slate-400 mt-0.5">Available for Rent</p>
           </div>
 
           <div>
             <p className="text-2xl sm:text-3xl font-extrabold text-teal-400">
-              {stats?.totalLost && stats?.totalFound ? stats.totalLost + stats.totalFound : 6}
+              {activeLostFoundCount}
             </p>
             <p className="text-xs text-slate-400 mt-0.5">Active Lost & Found Logs</p>
           </div>
 
           <div>
             <p className="text-2xl sm:text-3xl font-extrabold text-amber-400">
-              {stats?.totalStudents ?? 3}
+              {stats ? (stats.totalStudents ?? 0) : '—'}
             </p>
-            <p className="text-xs text-slate-400 mt-0.5">Verified Students</p>
+            <p className="text-xs text-slate-400 mt-0.5">Registered Students</p>
           </div>
         </div>
       </section>
 
       {/* Feature Showcase: The Dual System */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Card 1: Peer-to-Peer Marketplace */}
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs flex flex-col justify-between hover:border-emerald-300 transition-all">
           <div>
             <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold mb-5 shadow-xs">
@@ -179,7 +185,6 @@ export const Home = ({ onOpenPostModal, onOpenReportModal, onOpenMatches, onCont
           </div>
         </div>
 
-        {/* Card 2: Smart Lost & Found Auto-Matcher */}
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs flex flex-col justify-between hover:border-teal-300 transition-all">
           <div>
             <div className="w-12 h-12 rounded-2xl bg-teal-100 text-teal-700 flex items-center justify-center font-bold mb-5 shadow-xs">
@@ -192,7 +197,7 @@ export const Home = ({ onOpenPostModal, onOpenReportModal, onOpenMatches, onCont
               </span>
             </h3>
             <p className="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
-              Lost your water bottle or calculator in the library? Log it here, and our background engine cross-references categories, locations, dates, and token stems to auto-match counterpart reports.
+              Lost your water bottle or calculator in the library? Log it here, and our background engine cross-references categories, locations, dates, and stemmed keywords to auto-match counterpart reports.
             </p>
 
             <ul className="mt-4 space-y-2 text-xs text-slate-700 font-medium">
@@ -202,11 +207,11 @@ export const Home = ({ onOpenPostModal, onOpenReportModal, onOpenMatches, onCont
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-teal-600" />
-                <span>Identifies stickers, colors, and building proximity</span>
+                <span>Identifies stickers, colors, brands, and building proximity</span>
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-teal-600" />
-                <span>1-click confirm match and resolve reports</span>
+                <span>1-click confirm match and reciprocal report resolution</span>
               </li>
             </ul>
           </div>
@@ -220,7 +225,7 @@ export const Home = ({ onOpenPostModal, onOpenReportModal, onOpenMatches, onCont
               <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
             </Link>
             <button
-              onClick={onOpenReportModal}
+              onClick={() => onOpenReportModal('lost')}
               className="px-3 py-1.5 rounded-lg bg-teal-50 text-teal-700 text-xs font-bold hover:bg-teal-100 transition"
             >
               Report Item
@@ -241,7 +246,6 @@ export const Home = ({ onOpenPostModal, onOpenReportModal, onOpenMatches, onCont
             </p>
           </div>
 
-          {/* Tab buttons */}
           <div className="flex p-1 bg-slate-200/80 rounded-xl self-start">
             <button
               onClick={() => setActiveTab('marketplace')}
@@ -269,8 +273,12 @@ export const Home = ({ onOpenPostModal, onOpenReportModal, onOpenMatches, onCont
           </div>
         </div>
 
-        {/* Tab 1: Marketplace Items */}
-        {activeTab === 'marketplace' && (
+        {loading ? (
+          <div className="py-16 text-center space-y-3">
+            <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-emerald-600 mx-auto"></div>
+            <p className="text-xs font-medium text-slate-500">Loading campus activity...</p>
+          </div>
+        ) : activeTab === 'marketplace' ? (
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {marketplaceItems.map((item) => (
@@ -283,15 +291,12 @@ export const Home = ({ onOpenPostModal, onOpenReportModal, onOpenMatches, onCont
                 to="/marketplace"
                 className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl border border-slate-300 text-slate-800 text-xs font-bold hover:bg-slate-50 transition"
               >
-                View all marketplace listings ({stats?.activeListings || marketplaceItems.length})
+                View all marketplace listings ({stats?.activeListings ?? marketplaceItems.length})
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
           </div>
-        )}
-
-        {/* Tab 2: Lost & Found Items */}
-        {activeTab === 'lostfound' && (
+        ) : (
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {lostFoundItems.map((item) => (
@@ -338,7 +343,7 @@ export const Home = ({ onOpenPostModal, onOpenReportModal, onOpenMatches, onCont
             </div>
             <h4 className="text-sm font-bold text-slate-900">1. Category & Tag Normalization</h4>
             <p className="text-xs text-slate-500 leading-relaxed">
-              Aligns item categories (e.g. Calculators, Electronics, Bottles) and tokenizes distinctive tags such as brand names, stickers, and colors.
+              Aligns item categories (e.g. Calculators, Electronics, Bottles) and stems distinctive tokens such as brand names, stickers, and colors.
             </p>
           </div>
 
@@ -348,7 +353,7 @@ export const Home = ({ onOpenPostModal, onOpenReportModal, onOpenMatches, onCont
             </div>
             <h4 className="text-sm font-bold text-slate-900">2. Proximity & Date Scoring</h4>
             <p className="text-xs text-slate-500 leading-relaxed">
-              Compares campus building locations (Library, Science Hall, Union) and gives highest weight to items reported within a 1-7 day window.
+              Compares campus building tokens (Library, Science Hall, Union) while ignoring generic noise, weighting reports within a 1–7 day window highest.
             </p>
           </div>
 
@@ -358,7 +363,7 @@ export const Home = ({ onOpenPostModal, onOpenReportModal, onOpenMatches, onCont
             </div>
             <h4 className="text-sm font-bold text-slate-900">3. 1-Click Verification</h4>
             <p className="text-xs text-slate-500 leading-relaxed">
-              Presents explainable matching factors with a percentage score (e.g. 100% High Match) so students can instantly claim and confirm handover.
+              Presents explainable matching factors and a 4-part score breakdown so owners and finders can verify identifying marks and resolve reports.
             </p>
           </div>
         </div>

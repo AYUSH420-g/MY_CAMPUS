@@ -1,29 +1,56 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { api } from '../services/api';
 import { Badge } from '../components/Badge';
 import { Link } from 'react-router-dom';
 import {
-  User,
   ShoppingBag,
   Search,
   Sparkles,
   PlusCircle,
   Trash2,
-  CheckCircle2,
-  ExternalLink,
   MapPin,
-  Calendar,
+  Pencil,
+  Check,
+  X,
 } from 'lucide-react';
 
-export const DashboardPage = ({ onOpenPostModal, onOpenReportModal, onOpenMatches }) => {
-  const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState('marketplace'); // 'marketplace' | 'lostfound'
+export const DashboardPage = ({
+  onOpenPostModal,
+  onEditListing,
+  onOpenReportModal,
+  onEditReport,
+  onOpenMatches,
+}) => {
+  const { user, updateUser } = useAuth();
+  const { toast } = useToast();
+  const [activeTab, setActiveTab] = useState('marketplace');
   const [myListings, setMyListings] = useState([]);
   const [myReports, setMyReports] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
-  const fetchUserData = async () => {
+  // Profile editor state
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileForm, setProfileForm] = useState({
+    name: user?.name || '',
+    campus: user?.campus || 'Northwood University',
+    studentId: user?.studentId || '',
+    phone: user?.phone || '',
+  });
+
+  useEffect(() => {
+    setProfileForm({
+      name: user?.name || '',
+      campus: user?.campus || 'Northwood University',
+      studentId: user?.studentId || '',
+      phone: user?.phone || '',
+    });
+  }, [user]);
+
+  const fetchUserData = useCallback(async () => {
     setLoading(true);
     try {
       const [listingsData, reportsData] = await Promise.all([
@@ -37,19 +64,63 @@ export const DashboardPage = ({ onOpenPostModal, onOpenReportModal, onOpenMatche
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchUserData();
-  }, []);
+
+    const refresh = () => fetchUserData();
+    window.addEventListener('campuscircle:itemCreated', refresh);
+    window.addEventListener('campuscircle:itemUpdated', refresh);
+    window.addEventListener('campuscircle:itemResolved', refresh);
+
+    return () => {
+      window.removeEventListener('campuscircle:itemCreated', refresh);
+      window.removeEventListener('campuscircle:itemUpdated', refresh);
+      window.removeEventListener('campuscircle:itemResolved', refresh);
+    };
+  }, [fetchUserData]);
+
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    if (!profileForm.name.trim()) {
+      toast.error('Full name cannot be empty.');
+      return;
+    }
+    setSavingProfile(true);
+    try {
+      const res = await api.auth.updateProfile(profileForm);
+      updateUser(res.user);
+      setEditingProfile(false);
+      toast.success('Profile updated!');
+    } catch (err) {
+      toast.error(err.message || 'Failed to update profile');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   const handleDeleteListing = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this listing?')) return;
     try {
       await api.marketplace.delete(id);
       setMyListings((prev) => prev.filter((item) => item._id !== id));
+      setConfirmDeleteId(null);
+      toast.success('Listing deleted.');
+      window.dispatchEvent(new CustomEvent('campuscircle:itemUpdated'));
     } catch (err) {
-      alert(err.message || 'Failed to delete listing');
+      toast.error(err.message || 'Failed to delete listing');
+    }
+  };
+
+  const handleDeleteReport = async (id) => {
+    try {
+      await api.lostFound.delete(id);
+      setMyReports((prev) => prev.filter((r) => r._id !== id));
+      setConfirmDeleteId(null);
+      toast.success('Report deleted.');
+      window.dispatchEvent(new CustomEvent('campuscircle:itemUpdated'));
+    } catch (err) {
+      toast.error(err.message || 'Failed to delete report');
     }
   };
 
@@ -59,55 +130,128 @@ export const DashboardPage = ({ onOpenPostModal, onOpenReportModal, onOpenMatche
       setMyListings((prev) =>
         prev.map((item) => (item._id === id ? { ...item, status: newStatus } : item))
       );
+      toast.success(`Listing marked as ${newStatus}.`);
+      window.dispatchEvent(new CustomEvent('campuscircle:itemUpdated'));
     } catch (err) {
-      alert(err.message || 'Failed to update status');
+      toast.error(err.message || 'Failed to update status');
     }
   };
 
   return (
     <div className="space-y-8 max-w-6xl mx-auto">
       {/* Student Profile Card */}
-      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-        <div className="flex items-center gap-4">
-          <img
-            src={user?.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${user?.name || 'student'}`}
-            alt={user?.name}
-            className="w-16 h-16 rounded-2xl object-cover border-2 border-emerald-500 shadow-xs"
-          />
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-                {user?.name}
-              </h1>
-              <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full uppercase tracking-wider">
-                Student
-              </span>
+      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-xs space-y-5">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+          <div className="flex items-center gap-4">
+            <img
+              src={user?.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${user?.name || 'student'}`}
+              alt={user?.name}
+              className="w-16 h-16 rounded-2xl object-cover border-2 border-emerald-500 shadow-xs"
+            />
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                  {user?.name}
+                </h1>
+                <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full uppercase tracking-wider">
+                  {user?.role || 'Student'}
+                </span>
+                <button
+                  onClick={() => setEditingProfile((prev) => !prev)}
+                  className="text-[11px] font-semibold text-slate-500 hover:text-emerald-700 inline-flex items-center gap-1 ml-1"
+                >
+                  <Pencil className="w-3 h-3" /> {editingProfile ? 'Close' : 'Edit Profile'}
+                </button>
+              </div>
+              <p className="text-xs text-slate-500">{user?.email}</p>
+              <div className="flex items-center gap-3 text-xs text-slate-600 font-medium pt-0.5 flex-wrap">
+                <span>{user?.campus || 'Northwood University'}</span>
+                {user?.studentId && <span>• ID: {user.studentId}</span>}
+                {user?.phone && <span>• {user.phone}</span>}
+              </div>
             </div>
-            <p className="text-xs text-slate-500">{user?.email}</p>
-            <div className="flex items-center gap-3 text-xs text-slate-600 font-medium pt-0.5">
-              <span>{user?.campus || 'Northwood University'}</span>
-              {user?.studentId && <span>• ID: {user.studentId}</span>}
-              {user?.phone && <span>• {user.phone}</span>}
-            </div>
+          </div>
+
+          <div className="flex gap-2 w-full sm:w-auto">
+            <button
+              onClick={onOpenPostModal}
+              className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition flex items-center justify-center gap-1.5"
+            >
+              <PlusCircle className="w-4 h-4" />
+              Post Item
+            </button>
+            <button
+              onClick={() => onOpenReportModal('lost')}
+              className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-xs transition flex items-center justify-center gap-1.5"
+            >
+              Report Lost/Found
+            </button>
           </div>
         </div>
 
-        {/* Quick Post buttons */}
-        <div className="flex gap-2 w-full sm:w-auto">
-          <button
-            onClick={onOpenPostModal}
-            className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition flex items-center justify-center gap-1.5"
+        {/* Inline Profile Editor */}
+        {editingProfile && (
+          <form
+            onSubmit={handleSaveProfile}
+            className="pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
           >
-            <PlusCircle className="w-4 h-4" />
-            Post Item
-          </button>
-          <button
-            onClick={() => onOpenReportModal('lost')}
-            className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-xs transition flex items-center justify-center gap-1.5"
-          >
-            Report Lost/Found
-          </button>
-        </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Full Name</label>
+              <input
+                type="text"
+                required
+                value={profileForm.name}
+                onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
+                className="w-full text-xs px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Campus</label>
+              <input
+                type="text"
+                value={profileForm.campus}
+                onChange={(e) => setProfileForm({ ...profileForm, campus: e.target.value })}
+                className="w-full text-xs px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Student ID</label>
+              <input
+                type="text"
+                value={profileForm.studentId}
+                onChange={(e) => setProfileForm({ ...profileForm, studentId: e.target.value })}
+                className="w-full text-xs px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+            <div className="flex gap-2 items-end">
+              <div className="flex-1">
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Phone</label>
+                <input
+                  type="text"
+                  value={profileForm.phone}
+                  onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
+                  className="w-full text-xs px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={savingProfile}
+                className="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 disabled:opacity-50"
+                title="Save profile"
+              >
+                <Check className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditingProfile(false)}
+                className="px-3 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50"
+                title="Cancel"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </form>
+        )}
       </div>
 
       {/* Tabs */}
@@ -200,16 +344,25 @@ export const DashboardPage = ({ onOpenPostModal, onOpenReportModal, onOpenMatche
                       </div>
                     </div>
 
-                    <div className="p-4 pt-0 border-t border-slate-100 flex items-center justify-between gap-2 mt-2">
-                      <div className="flex gap-1">
-                        {item.status === 'active' ? (
-                          <button
-                            onClick={() => handleUpdateListingStatus(item._id, item.listingType === 'rent' ? 'rented' : 'sold')}
-                            className="px-2 py-1 text-[11px] font-semibold rounded-md bg-slate-100 text-slate-700 hover:bg-slate-200 transition"
-                          >
-                            Mark {item.listingType === 'rent' ? 'Rented' : 'Sold'}
-                          </button>
-                        ) : (
+                    <div className="p-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                      <div className="flex gap-1 flex-wrap">
+                        {item.status === 'active' && (
+                          <>
+                            <button
+                              onClick={() => handleUpdateListingStatus(item._id, 'reserved')}
+                              className="px-2 py-1 text-[11px] font-semibold rounded-md bg-amber-50 text-amber-800 hover:bg-amber-100 transition"
+                            >
+                              Reserve
+                            </button>
+                            <button
+                              onClick={() => handleUpdateListingStatus(item._id, item.listingType === 'rent' ? 'rented' : 'sold')}
+                              className="px-2 py-1 text-[11px] font-semibold rounded-md bg-slate-100 text-slate-700 hover:bg-slate-200 transition"
+                            >
+                              Mark {item.listingType === 'rent' ? 'Rented' : 'Sold'}
+                            </button>
+                          </>
+                        )}
+                        {item.status !== 'active' && (
                           <button
                             onClick={() => handleUpdateListingStatus(item._id, 'active')}
                             className="px-2 py-1 text-[11px] font-semibold rounded-md bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition"
@@ -219,13 +372,39 @@ export const DashboardPage = ({ onOpenPostModal, onOpenReportModal, onOpenMatche
                         )}
                       </div>
 
-                      <button
-                        onClick={() => handleDeleteListing(item._id)}
-                        className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 transition"
-                        title="Delete listing"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          onClick={() => onEditListing?.(item)}
+                          className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 transition"
+                          title="Edit listing"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        {confirmDeleteId === item._id ? (
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => handleDeleteListing(item._id)}
+                              className="px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-bold"
+                            >
+                              Delete
+                            </button>
+                            <button
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="px-1 text-[10px] text-slate-500"
+                            >
+                              No
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => setConfirmDeleteId(item._id)}
+                            className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 transition"
+                            title="Delete listing"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -244,7 +423,7 @@ export const DashboardPage = ({ onOpenPostModal, onOpenReportModal, onOpenMatche
                 <Search className="w-10 h-10 text-slate-300 mx-auto" />
                 <h3 className="text-sm font-bold text-slate-800">No lost or found reports logged</h3>
                 <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                  If you misplaced an item or found someone's gear, log a report to run automatic campus matching.
+                  If you misplaced an item or found someone&apos;s gear, log a report to run automatic campus matching.
                 </p>
                 <button
                   onClick={() => onOpenReportModal('lost')}
@@ -263,7 +442,13 @@ export const DashboardPage = ({ onOpenPostModal, onOpenReportModal, onOpenMatche
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
                         <Badge variant={report.status === 'resolved' ? 'resolved' : report.type === 'lost' ? 'lost' : 'found'}>
-                          {report.status === 'resolved' ? 'Resolved' : report.type === 'lost' ? 'Lost Item' : 'Found Item'}
+                          {report.status === 'resolved'
+                            ? 'Resolved'
+                            : report.status === 'matched'
+                            ? `${report.type === 'lost' ? 'Lost' : 'Found'} • Match Ready`
+                            : report.type === 'lost'
+                            ? 'Lost Item'
+                            : 'Found Item'}
                         </Badge>
                         <span className="text-[11px] text-slate-400 font-medium">
                           {report.dateOccurred
@@ -289,21 +474,59 @@ export const DashboardPage = ({ onOpenPostModal, onOpenReportModal, onOpenMatche
                       </div>
                     </div>
 
-                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                      <button
-                        onClick={() => onOpenMatches?.(report)}
-                        className="px-3 py-1.5 rounded-lg bg-teal-50 text-teal-800 text-xs font-bold hover:bg-teal-100 transition flex items-center gap-1.5"
-                      >
-                        <Sparkles className="w-3.5 h-3.5 text-teal-600" />
-                        Check Auto-Matches
-                      </button>
+                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                      {report.status !== 'resolved' ? (
+                        <button
+                          onClick={() => onOpenMatches?.(report)}
+                          className="px-3 py-1.5 rounded-lg bg-teal-50 text-teal-800 text-xs font-bold hover:bg-teal-100 transition flex items-center gap-1.5"
+                        >
+                          <Sparkles className="w-3.5 h-3.5 text-teal-600" />
+                          Auto-Matches
+                        </button>
+                      ) : (
+                        <Link
+                          to={`/lost-and-found/${report._id}`}
+                          className="text-xs font-semibold text-purple-700 hover:underline"
+                        >
+                          View Resolution
+                        </Link>
+                      )}
 
-                      <Link
-                        to={`/lost-and-found/${report._id}`}
-                        className="text-xs font-semibold text-slate-700 hover:text-slate-900"
-                      >
-                        Details
-                      </Link>
+                      <div className="flex items-center gap-1">
+                        {report.status !== 'resolved' && (
+                          <button
+                            onClick={() => onEditReport?.(report)}
+                            className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 transition"
+                            title="Edit report"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {confirmDeleteId === report._id ? (
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => handleDeleteReport(report._id)}
+                              className="px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-bold"
+                            >
+                              Delete
+                            </button>
+                            <button
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="px-1 text-[10px] text-slate-500"
+                            >
+                              No
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => setConfirmDeleteId(report._id)}
+                            className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 transition"
+                            title="Delete report"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))}
