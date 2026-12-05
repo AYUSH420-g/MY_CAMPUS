@@ -158,6 +158,7 @@ All API routes are prefixed under `/api`. Protected routes require the `Authoriz
 | `POST` | `/api/auth/register` | Public | Register a new student with email, password, campus, and student ID |
 | `POST` | `/api/auth/login` | Public | Authenticate a student and receive a signed JWT |
 | `GET` | `/api/auth/me` | Authenticated | Retrieve current authenticated student profile |
+| `PUT` | `/api/auth/profile` | Authenticated | Update authenticated student profile (name, campus, student ID, phone) |
 
 ### Campus Marketplace (`/api/marketplace`)
 | Method | Endpoint | Access | Domain Description |
@@ -176,6 +177,8 @@ All API routes are prefixed under `/api`. Protected routes require the `Authoriz
 | `GET` | `/api/lost-found/:id` | Public | Retrieve details of an incident report including matched counterpart references |
 | `POST` | `/api/lost-found` | Authenticated | Submit a new lost or found report; triggers immediate auto-matching check |
 | `GET` | `/api/lost-found/:id/matches` | Public | Run heuristic auto-matcher against all active counterpart reports |
+| `PUT` | `/api/lost-found/:id` | Authenticated | Update an active lost or found report (restricted to reporter or admin) |
+| `DELETE` | `/api/lost-found/:id` | Authenticated | Delete a lost or found report (restricted to reporter or admin) |
 | `PUT` | `/api/lost-found/:id/resolve` | Authenticated | Confirm match, update status to `resolved`, and link both reports |
 | `GET` | `/api/lost-found/my/reports` | Authenticated | Retrieve all lost and found reports submitted by the current student |
 
