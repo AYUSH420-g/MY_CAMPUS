@@ -57,11 +57,11 @@ const marketplaceItemSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Please specify meetup location on campus'],
       trim: true,
-      default: 'Student Center / North Quad',
+      default: 'Central Foyer / SAC',
     },
     campus: {
       type: String,
-      default: 'Northwood University',
+      default: 'Dhirubhai Ambani University',
       trim: true,
     },
     images: {

@@ -181,8 +181,8 @@ export const createMarketplaceItem = async (req, res, next) => {
       rentalPeriod: resolvedPeriod,
       deposit: resolvedType === 'rent' ? Math.max(0, Number(deposit) || 0) : 0,
       condition: condition || 'Gently Used',
-      location: location?.trim() || 'Student Union / Quad',
-      campus: req.user.campus || 'Northwood University',
+      location: location?.trim() || 'Central Foyer / SAC',
+      campus: req.user.campus || 'Dhirubhai Ambani University',
       images:
         Array.isArray(images) && images.filter(Boolean).length > 0
           ? images.filter(Boolean).slice(0, 5)
