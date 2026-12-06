@@ -36,26 +36,26 @@ test('extractKeywords with excludeLocationNoise drops generic room/floor words',
   assert.ok(!locTokens.has('building'));
 });
 
-test('calculateMatchScore awards high confidence to matching TI-84 calculator pair', () => {
+test('calculateMatchScore awards high confidence to matching Casio calculator pair', () => {
   const now = Date.now();
   const lost = {
     type: 'lost',
-    title: 'Texas Instruments TI-84 Plus CE Calculator',
-    description: 'Black graphing calculator with blue NASA sticker.',
+    title: 'Casio fx-991EX Scientific Calculator',
+    description: 'Black scientific calculator with blue ISRO sticker.',
     category: 'Calculators',
-    location: 'Main Campus Library 2nd Floor',
-    identifyingMarks: 'Blue NASA sticker on cover',
-    tags: ['ti-84', 'black', 'library'],
+    location: 'Resource Centre 2nd Floor',
+    identifyingMarks: 'Blue ISRO sticker on cover',
+    tags: ['casio', 'fx-991ex', 'black', 'resource'],
     dateOccurred: new Date(now - 2 * 86400000),
   };
   const found = {
     type: 'found',
-    title: 'Found Black TI-84 Graphing Calculator with Blue Sticker',
-    description: 'Found black Texas Instruments calculator near printer.',
+    title: 'Found Black Casio fx-991EX Calculator with Blue Sticker',
+    description: 'Found black Casio scientific calculator near printer.',
     category: 'Calculators',
-    location: 'Library 2nd Floor Printer Station',
+    location: 'Resource Centre 2nd Floor Printer Station',
     identifyingMarks: 'Blue sticker on sliding cover',
-    tags: ['calculator', 'ti-84'],
+    tags: ['calculator', 'casio', 'fx-991ex'],
     dateOccurred: new Date(now - 1 * 86400000),
   };
 

@@ -105,7 +105,7 @@ export const LostFoundCard = ({ item, onOpenMatches }) => {
         <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-1.5">
             <img
-              src={item.reporter?.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${item.reporter?.name || 'student'}`}
+              src={item.reporter?.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(item.reporter?.name || 'Student')}`}
               alt={item.reporter?.name || 'Reporter'}
               className="w-5 h-5 rounded-full object-cover border border-slate-200"
             />

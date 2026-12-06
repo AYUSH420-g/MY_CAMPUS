@@ -203,7 +203,7 @@ export const LostFoundDetailPage = ({ onContact, onEditReport }) => {
                 <span className="flex items-center gap-1">
                   <Calendar className="w-3.5 h-3.5 text-teal-600" />
                   {item.dateOccurred
-                    ? new Date(item.dateOccurred).toLocaleDateString('en-US', {
+                    ? new Date(item.dateOccurred).toLocaleDateString('en-IN', {
                         weekday: 'short',
                         month: 'short',
                         day: 'numeric',
@@ -250,13 +250,13 @@ export const LostFoundDetailPage = ({ onContact, onEditReport }) => {
             <div className="flex items-center justify-between gap-3 flex-wrap">
               <div className="flex items-center gap-3">
                 <img
-                  src={reporter.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${reporter.name || 'reporter'}`}
+                  src={reporter.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(reporter.name || 'Reporter')}`}
                   alt={reporter.name}
                   className="w-10 h-10 rounded-full object-cover border border-slate-200"
                 />
                 <div>
                   <h4 className="text-sm font-bold text-slate-900">{reporter.name || 'Campus Member'}</h4>
-                  <p className="text-xs text-slate-500">{reporter.campus || 'Northwood University'}</p>
+                  <p className="text-xs text-slate-500">{reporter.campus || 'Dhirubhai Ambani University'}</p>
                 </div>
               </div>
 

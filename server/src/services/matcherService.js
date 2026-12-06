@@ -47,9 +47,11 @@ const SYNONYM_MAP = {
 // High-value brand / distinctive campus item tokens
 const BRAND_TOKENS = new Set([
   'apple', 'macbook', 'airpods', 'iphone', 'ipad', 'dell', 'hp', 'lenovo', 'asus', 'sony',
-  'casio', 'texas', 'instruments', 'ti', 'ti84', 'ti-84', 'ti83', 'ti-83', 'hydro', 'flask',
-  'yeti', 'stanley', 'camelbak', 'nike', 'adidas', 'north', 'face', 'jansport', 'anker',
-  'samsung', 'bose', 'jbl', 'logitech', 'kindle', 'canon', 'nikon',
+  'casio', 'fx-991ex', 'texas', 'instruments', 'ti', 'ti84', 'ti-84', 'ti83', 'ti-83',
+  'hydro', 'flask', 'milton', 'thermosteel', 'cello', 'borosil', 'yeti', 'stanley',
+  'camelbak', 'nike', 'adidas', 'north', 'face', 'jansport', 'anker', 'portronics',
+  'oneplus', 'boat', 'realme', 'bajaj', 'classmate', 'samsung', 'bose', 'jbl',
+  'logitech', 'kindle', 'canon', 'nikon',
 ]);
 
 const COLOR_TOKENS = new Set([

@@ -146,7 +146,7 @@ export const createLostFoundItem = async (req, res, next) => {
       description: description.trim(),
       category,
       location: location.trim(),
-      campus: req.user.campus || 'Northwood University',
+      campus: req.user.campus || 'Dhirubhai Ambani University',
       dateOccurred: dateOccurred || Date.now(),
       identifyingMarks: identifyingMarks?.trim() || '',
       tags: processedTags,

@@ -129,7 +129,7 @@ export const LostFoundPage = ({ onOpenReportModal, onOpenMatches }) => {
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
             <input
               type="text"
-              placeholder="Search by keywords, tags (e.g. TI-84, Hydro Flask, AirPods, Library, Blue)..."
+              placeholder="Search by keywords, tags (e.g. Casio, Milton Bottle, OnePlus Buds, Resource Centre)..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full text-xs pl-10 pr-20 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500"

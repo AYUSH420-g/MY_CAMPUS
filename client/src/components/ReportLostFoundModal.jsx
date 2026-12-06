@@ -214,7 +214,7 @@ export const ReportLostFoundModal = ({
               <span>You must be logged in to report an item.</span>
               <button
                 type="button"
-                onClick={() => demoLogin('alex@campus.edu')}
+                onClick={() => demoLogin('aarav@campus.edu')}
                 className="font-bold underline text-amber-900"
               >
                 1-Click Demo Login
@@ -232,7 +232,7 @@ export const ReportLostFoundModal = ({
             <input
               type="text"
               required
-              placeholder={isLost ? 'e.g., TI-84 Plus CE Calculator, Blue Hydro Flask' : 'e.g., Found Apple AirPods Case, Set of Dorm Keys'}
+              placeholder={isLost ? 'e.g., Casio fx-991EX Calculator, Navy Milton Bottle' : 'e.g., Found OnePlus Earbuds Case, Hostel Room Keys'}
               value={formData.title}
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
               className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500"
@@ -275,7 +275,7 @@ export const ReportLostFoundModal = ({
             <input
               type="text"
               required
-              placeholder="e.g., Main Library 2nd Floor, Engineering Block C Room 204, Cafeteria"
+              placeholder="e.g., Resource Centre 2nd Floor, Lecture Theatre 2, Student Canteen"
               value={formData.location}
               onChange={(e) => setFormData({ ...formData, location: e.target.value })}
               className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500"
@@ -289,7 +289,7 @@ export const ReportLostFoundModal = ({
             </label>
             <input
               type="text"
-              placeholder="e.g., NASA sticker on cover, engraved initials M.C., scratch on bottom"
+              placeholder="e.g., ISRO sticker on cover, engraved initials D.P., scratch on base"
               value={formData.identifyingMarks}
               onChange={(e) => setFormData({ ...formData, identifyingMarks: e.target.value })}
               className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500"
@@ -316,7 +316,7 @@ export const ReportLostFoundModal = ({
             </label>
             <input
               type="text"
-              placeholder="e.g., calculator, texas, ti-84, blue, library"
+              placeholder="e.g., calculator, casio, fx-991ex, blue, resource"
               value={formData.tagsString}
               onChange={(e) => setFormData({ ...formData, tagsString: e.target.value })}
               className="w-full text-xs px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500"

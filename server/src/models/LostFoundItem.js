@@ -42,7 +42,7 @@ const lostFoundItemSchema = new mongoose.Schema(
     },
     campus: {
       type: String,
-      default: 'Northwood University',
+      default: 'Dhirubhai Ambani University',
       trim: true,
     },
     dateOccurred: {
