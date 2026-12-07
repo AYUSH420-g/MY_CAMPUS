@@ -47,7 +47,7 @@ export const AuthProvider = ({ children }) => {
     return data;
   };
 
-  const demoLogin = async (email = 'alex@campus.edu') => {
+  const demoLogin = async (email = 'aarav@campus.edu') => {
     return login(email, 'password123');
   };
 

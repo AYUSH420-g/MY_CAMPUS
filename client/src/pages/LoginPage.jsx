@@ -71,26 +71,26 @@ export const LoginPage = () => {
         <div className="grid grid-cols-3 gap-2">
           <button
             type="button"
-            onClick={() => handleQuickDemo('alex@campus.edu')}
+            onClick={() => handleQuickDemo('aarav@campus.edu')}
             className="p-2 rounded-xl bg-white border border-amber-200 text-slate-800 text-[11px] font-bold hover:bg-amber-100/50 transition flex flex-col items-center shadow-2xs"
           >
-            <span>Alex Rivera</span>
+            <span>Aarav Mehta</span>
             <span className="text-[9px] font-normal text-slate-500">Poster / Seller</span>
           </button>
           <button
             type="button"
-            onClick={() => handleQuickDemo('maya@campus.edu')}
+            onClick={() => handleQuickDemo('diya@campus.edu')}
             className="p-2 rounded-xl bg-white border border-amber-200 text-slate-800 text-[11px] font-bold hover:bg-amber-100/50 transition flex flex-col items-center shadow-2xs"
           >
-            <span>Maya Chen</span>
+            <span>Diya Patel</span>
             <span className="text-[9px] font-normal text-slate-500">Rental Owner</span>
           </button>
           <button
             type="button"
-            onClick={() => handleQuickDemo('jordan@campus.edu')}
+            onClick={() => handleQuickDemo('rohan@campus.edu')}
             className="p-2 rounded-xl bg-white border border-amber-200 text-slate-800 text-[11px] font-bold hover:bg-amber-100/50 transition flex flex-col items-center shadow-2xs"
           >
-            <span>Jordan Taylor</span>
+            <span>Rohan Deshmukh</span>
             <span className="text-[9px] font-normal text-slate-500">Item Finder</span>
           </button>
         </div>

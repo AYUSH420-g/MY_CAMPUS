@@ -32,7 +32,7 @@ export const Navbar = ({ onOpenPostModal, onOpenReportModal }) => {
 
   const handleDemoSignIn = async () => {
     try {
-      await demoLogin('alex@campus.edu');
+      await demoLogin('aarav@campus.edu');
       navigate('/dashboard');
     } catch (err) {
       console.error(err);
@@ -150,7 +150,7 @@ export const Navbar = ({ onOpenPostModal, onOpenReportModal }) => {
                   className="flex items-center gap-2 p-1.5 rounded-full hover:bg-slate-100 transition"
                 >
                   <img
-                    src={user.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${user.name}`}
+                    src={user.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(user.name)}`}
                     alt={user.name}
                     className="w-8 h-8 rounded-full object-cover border border-slate-200"
                   />
@@ -168,7 +168,7 @@ export const Navbar = ({ onOpenPostModal, onOpenReportModal }) => {
                       <p className="text-sm font-bold text-slate-900">{user.name}</p>
                       <p className="text-xs text-slate-500 truncate">{user.email}</p>
                       <p className="text-[11px] font-medium text-emerald-600 mt-0.5">
-                        {user.campus || 'Northwood University'}
+                        {user.campus || 'Dhirubhai Ambani University'}
                       </p>
                     </div>
 

@@ -29,7 +29,7 @@ export const ContactModal = ({ item, isOpen, onClose }) => {
   const handleDemoLogin = async () => {
     setSigningIn(true);
     try {
-      await demoLogin('alex@campus.edu');
+      await demoLogin('aarav@campus.edu');
       toast.success('Signed in! Contact details unlocked.');
       onClose();
     } catch (err) {
@@ -66,13 +66,13 @@ export const ContactModal = ({ item, isOpen, onClose }) => {
           {/* User profile snippet */}
           <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/60">
             <img
-              src={owner.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${owner.name || 'user'}`}
+              src={owner.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(owner.name || 'Student')}`}
               alt={owner.name || 'Student'}
               className="w-10 h-10 rounded-full object-cover border border-slate-200"
             />
             <div>
               <h4 className="text-sm font-bold text-slate-900">{owner.name || 'Campus Student'}</h4>
-              <p className="text-xs text-slate-500">{owner.campus || 'Northwood University'}</p>
+              <p className="text-xs text-slate-500">{owner.campus || 'Dhirubhai Ambani University'}</p>
               <div className="flex items-center gap-1 text-[11px] text-emerald-700 font-semibold mt-0.5">
                 <span>Preferred: {preferred}</span>
               </div>

@@ -36,7 +36,7 @@ export const DashboardPage = ({
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileForm, setProfileForm] = useState({
     name: user?.name || '',
-    campus: user?.campus || 'Northwood University',
+    campus: user?.campus || 'Dhirubhai Ambani University',
     studentId: user?.studentId || '',
     phone: user?.phone || '',
   });
@@ -44,7 +44,7 @@ export const DashboardPage = ({
   useEffect(() => {
     setProfileForm({
       name: user?.name || '',
-      campus: user?.campus || 'Northwood University',
+      campus: user?.campus || 'Dhirubhai Ambani University',
       studentId: user?.studentId || '',
       phone: user?.phone || '',
     });
@@ -144,7 +144,7 @@ export const DashboardPage = ({
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
             <img
-              src={user?.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${user?.name || 'student'}`}
+              src={user?.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(user?.name || 'Student')}`}
               alt={user?.name}
               className="w-16 h-16 rounded-2xl object-cover border-2 border-emerald-500 shadow-xs"
             />
@@ -165,7 +165,7 @@ export const DashboardPage = ({
               </div>
               <p className="text-xs text-slate-500">{user?.email}</p>
               <div className="flex items-center gap-3 text-xs text-slate-600 font-medium pt-0.5 flex-wrap">
-                <span>{user?.campus || 'Northwood University'}</span>
+                <span>{user?.campus || 'Dhirubhai Ambani University'}</span>
                 {user?.studentId && <span>• ID: {user.studentId}</span>}
                 {user?.phone && <span>• {user.phone}</span>}
               </div>
@@ -336,7 +336,7 @@ export const DashboardPage = ({
                         </Link>
                         <p className="text-xs text-slate-500 line-clamp-2">{item.description}</p>
                         <p className="text-base font-black text-slate-900 pt-1">
-                          ₹{item.price}{' '}
+                          ₹{Number(item.price || 0).toLocaleString('en-IN')}{' '}
                           <span className="text-[10px] font-semibold text-slate-400">
                             {item.listingType === 'rent' ? item.rentalPeriod : ''}
                           </span>

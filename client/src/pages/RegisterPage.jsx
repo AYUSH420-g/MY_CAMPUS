@@ -11,7 +11,7 @@ export const RegisterPage = () => {
     name: '',
     email: '',
     password: '',
-    campus: 'Northwood University',
+    campus: 'Dhirubhai Ambani University',
     studentId: '',
     phone: '',
   });
@@ -69,7 +69,7 @@ export const RegisterPage = () => {
               <input
                 type="text"
                 required
-                placeholder="Jane Doe"
+                placeholder="Aarav Mehta"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 className="w-full text-xs pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
@@ -84,7 +84,7 @@ export const RegisterPage = () => {
               <input
                 type="email"
                 required
-                placeholder="janedoe@campus.edu"
+                placeholder="aarav@campus.edu"
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                 className="w-full text-xs pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
@@ -114,7 +114,7 @@ export const RegisterPage = () => {
                 <School className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
                 <input
                   type="text"
-                  placeholder="Northwood University"
+                  placeholder="Dhirubhai Ambani University"
                   value={formData.campus}
                   onChange={(e) => setFormData({ ...formData, campus: e.target.value })}
                   className="w-full text-xs pl-9 pr-2 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
@@ -126,7 +126,7 @@ export const RegisterPage = () => {
               <label className="block text-xs font-bold text-slate-700 mb-1">Student ID (Optional)</label>
               <input
                 type="text"
-                placeholder="NW-2024-xxx"
+                placeholder="DAU-2024-xxx"
                 value={formData.studentId}
                 onChange={(e) => setFormData({ ...formData, studentId: e.target.value })}
                 className="w-full text-xs px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
@@ -140,7 +140,7 @@ export const RegisterPage = () => {
               <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
               <input
                 type="tel"
-                placeholder="+1 (555) 000-0000"
+                placeholder="+91 98765 00000"
                 value={formData.phone}
                 onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                 className="w-full text-xs pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"

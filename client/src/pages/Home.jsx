@@ -149,7 +149,7 @@ export const Home = ({ onOpenPostModal, onOpenReportModal, onOpenMatches, onCont
               Peer-to-Peer Marketplace
             </h3>
             <p className="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
-              Don’t spend hundreds at campus bookstores. Rent a TI-84 for one semester, buy Stewart Calculus at a fraction of the retail cost, or find dorm room essentials right down the hall.
+              Save thousands of rupees instead of buying everything brand new. Rent a scientific calculator for one semester, buy engineering textbooks at student prices, or pick up hostel essentials on campus.
             </p>
 
             <ul className="mt-4 space-y-2 text-xs text-slate-700 font-medium">
