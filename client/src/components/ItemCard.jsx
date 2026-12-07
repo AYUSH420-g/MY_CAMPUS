@@ -63,7 +63,7 @@ export const ItemCard = ({ item, onContact }) => {
           <div>
             <div className="flex items-baseline gap-1">
               <span className="text-lg font-bold text-slate-900">
-                ₹{item.price}
+                ₹{Number(item.price || 0).toLocaleString('en-IN')}
               </span>
               {isRent && (
                 <span className="text-[11px] font-semibold text-slate-500">
@@ -73,7 +73,7 @@ export const ItemCard = ({ item, onContact }) => {
             </div>
             {isRent && item.deposit > 0 && (
               <p className="text-[10px] text-slate-400">
-                +₹{item.deposit} deposit
+                +₹{Number(item.deposit).toLocaleString('en-IN')} deposit
               </p>
             )}
           </div>

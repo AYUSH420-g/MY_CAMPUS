@@ -53,10 +53,10 @@ export const register = async (req, res, next) => {
       name: cleanName,
       email: normalizedEmail,
       password,
-      campus: campus?.trim() || 'Northwood University',
+      campus: campus?.trim() || 'Dhirubhai Ambani University',
       studentId: studentId?.trim() || '',
       phone: phone?.trim() || '',
-      avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(cleanName)}`,
+      avatar: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(cleanName)}&backgroundColor=059669,0d9488,0284c7`,
     });
 
     const token = generateToken(user._id);

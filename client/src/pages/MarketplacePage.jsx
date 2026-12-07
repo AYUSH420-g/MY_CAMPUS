@@ -124,7 +124,7 @@ export const MarketplacePage = ({ onOpenPostModal, onContact }) => {
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
             <input
               type="text"
-              placeholder="Search by title, course (e.g. Stewart Calculus, TI-84, Mini Fridge)..."
+              placeholder="Search by title, course (e.g. B.S. Grewal, Casio fx-991EX, Study Chair)..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full text-xs pl-10 pr-20 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"

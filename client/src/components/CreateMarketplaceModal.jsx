@@ -19,7 +19,7 @@ const PRESET_IMAGES = [
   { label: 'Calculator', url: 'https://images.unsplash.com/photo-1587145820266-a5951ee6f620?auto=format&fit=crop&w=800&q=80' },
   { label: 'Dorm Gear', url: 'https://images.unsplash.com/photo-1584992236310-6edddc08acff?auto=format&fit=crop&w=800&q=80' },
   { label: 'Electronics', url: 'https://images.unsplash.com/photo-1583863788434-e58a36330cf0?auto=format&fit=crop&w=800&q=80' },
-  { label: 'Desk Chair', url: 'https://images.unsplash.com/photo-1580481077195-c22ae2534782?auto=format&fit=crop&w=800&q=80' },
+  { label: 'Desk Chair', url: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=800&q=80' },
   { label: 'Lab Kit', url: 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=800&q=80' },
 ];
 
@@ -30,7 +30,7 @@ const DEFAULT_FORM = {
   rentalPeriod: 'per semester',
   deposit: '',
   condition: 'Gently Used',
-  location: 'Student Union / Quad',
+  location: 'Central Foyer / SAC',
   description: '',
   imageUrl: PRESET_IMAGES[0].url,
   preferredMethod: 'Campus Meetup',
@@ -178,7 +178,7 @@ export const CreateMarketplaceModal = ({ isOpen, onClose, onItemCreated, editing
               <span>You must be logged in to post.</span>
               <button
                 type="button"
-                onClick={() => demoLogin('alex@campus.edu')}
+                onClick={() => demoLogin('aarav@campus.edu')}
                 className="font-bold underline text-amber-900"
               >
                 1-Click Demo Login
@@ -194,7 +194,7 @@ export const CreateMarketplaceModal = ({ isOpen, onClose, onItemCreated, editing
             <input
               type="text"
               required
-              placeholder="e.g., Stewart Calculus 8th Ed, TI-84 Plus, Mini Fridge"
+              placeholder="e.g., B.S. Grewal Engineering Maths, Casio fx-991EX, Study Chair"
               value={formData.title}
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
               className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"

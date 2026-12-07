@@ -202,7 +202,7 @@ export const MarketplaceDetailPage = ({ onContact, onEditListing }) => {
 
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-baseline justify-between">
               <div>
-                <span className="text-3xl font-black text-slate-900">₹{item.price}</span>
+                <span className="text-3xl font-black text-slate-900">₹{Number(item.price || 0).toLocaleString('en-IN')}</span>
                 {isRent && (
                   <span className="text-xs font-semibold text-slate-500 ml-1.5">
                     /{item.rentalPeriod?.replace('per ', '') || 'semester'}
@@ -211,7 +211,7 @@ export const MarketplaceDetailPage = ({ onContact, onEditListing }) => {
               </div>
               {isRent && item.deposit > 0 && (
                 <div className="text-right">
-                  <span className="text-xs font-bold text-slate-700">₹{item.deposit}</span>
+                  <span className="text-xs font-bold text-slate-700">₹{Number(item.deposit).toLocaleString('en-IN')}</span>
                   <span className="text-[10px] text-slate-400 block">Refundable deposit</span>
                 </div>
               )}
@@ -231,13 +231,13 @@ export const MarketplaceDetailPage = ({ onContact, onEditListing }) => {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <img
-                  src={seller.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${seller.name || 'student'}`}
+                  src={seller.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(seller.name || 'Student')}`}
                   alt={seller.name}
                   className="w-11 h-11 rounded-full object-cover border border-slate-200"
                 />
                 <div>
                   <h4 className="text-sm font-bold text-slate-900">{seller.name || 'Campus Student'}</h4>
-                  <p className="text-xs text-slate-500">{seller.campus || 'Northwood University'}</p>
+                  <p className="text-xs text-slate-500">{seller.campus || 'Dhirubhai Ambani University'}</p>
                 </div>
               </div>
 
