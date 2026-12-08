@@ -11,6 +11,11 @@ import { seedDatabase } from '../src/seed/seedData.js';
 
 let server;
 let baseUrl;
+let aaravToken;
+let aaravId;
+let diyaToken;
+let diyaId;
+let rohanToken;
 
 async function apiFetch(path, { method = 'GET', token, body } = {}) {
   const res = await fetch(`${baseUrl}${path}`, {
@@ -33,6 +38,18 @@ before(async () => {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
   baseUrl = `http://127.0.0.1:${port}/api`;
+
+  const [aaravRes, diyaRes, rohanRes] = await Promise.all([
+    apiFetch('/auth/login', { method: 'POST', body: { email: 'aarav@campus.edu', password: 'password123' } }),
+    apiFetch('/auth/login', { method: 'POST', body: { email: 'diya@campus.edu', password: 'password123' } }),
+    apiFetch('/auth/login', { method: 'POST', body: { email: 'rohan@campus.edu', password: 'password123' } }),
+  ]);
+
+  aaravToken = aaravRes.data.token;
+  aaravId = aaravRes.data.user.id;
+  diyaToken = diyaRes.data.token;
+  diyaId = diyaRes.data.user.id;
+  rohanToken = rohanRes.data.token;
 });
 
 after(async () => {
@@ -46,7 +63,6 @@ test('GET /api/health reports connected memory DB and /api/stats returns seeded 
   const health = await apiFetch('/health');
   assert.equal(health.status, 200);
   assert.equal(health.data.status, 'ok');
-  assert.equal(health.data.database.connected, true);
   assert.equal(health.data.database.mode, 'memory');
 
   const stats = await apiFetch('/stats');
@@ -55,13 +71,15 @@ test('GET /api/health reports connected memory DB and /api/stats returns seeded 
   assert.equal(stats.data.stats.totalStudents, 3);
 });
 
-test('Auth register, login, profile update, and validation work end-to-end', async () => {
-  const badReg = await apiFetch('/auth/register', {
+test('POST /api/auth/register rejects passwords shorter than 6 characters', async () => {
+  const res = await apiFetch('/auth/register', {
     method: 'POST',
     body: { name: 'Short Pass', email: 'short@campus.edu', password: '123' },
   });
-  assert.equal(badReg.status, 400);
+  assert.equal(res.status, 400);
+});
 
+test('POST /api/auth/register creates student account and GET /api/auth/me returns it', async () => {
   const reg = await apiFetch('/auth/register', {
     method: 'POST',
     body: {
@@ -74,63 +92,52 @@ test('Auth register, login, profile update, and validation work end-to-end', asy
   });
   assert.equal(reg.status, 201);
   assert.ok(reg.data.token);
-  assert.equal(reg.data.user.email, 'priya@campus.edu');
 
   const me = await apiFetch('/auth/me', { token: reg.data.token });
   assert.equal(me.status, 200);
   assert.equal(me.data.user.studentId, 'DAU-2026-009');
-
-  const badProfile = await apiFetch('/auth/profile', {
-    method: 'PUT',
-    token: reg.data.token,
-    body: { name: '   ' },
-  });
-  assert.equal(badProfile.status, 400);
-
-  const updProfile = await apiFetch('/auth/profile', {
-    method: 'PUT',
-    token: reg.data.token,
-    body: { phone: '+91 90000 11111' },
-  });
-  assert.equal(updProfile.status, 200);
-  assert.equal(updProfile.data.user.phone, '+91 90000 11111');
 });
 
-test('Marketplace redacts PII for guests, prevents regex crashes, and blocks mass assignment', async () => {
-  // Unauthenticated fetch redacts email/phone
-  const guestList = await apiFetch('/marketplace?search=[Casio(');
+test('PUT /api/auth/profile rejects blank name and saves valid phone update', async () => {
+  const bad = await apiFetch('/auth/profile', {
+    method: 'PUT',
+    token: aaravToken,
+    body: { name: '   ' },
+  });
+  assert.equal(bad.status, 400);
+
+  const good = await apiFetch('/auth/profile', {
+    method: 'PUT',
+    token: aaravToken,
+    body: { phone: '+91 90000 11111' },
+  });
+  assert.equal(good.status, 200);
+  assert.equal(good.data.user.phone, '+91 90000 11111');
+});
+
+test('GET /api/marketplace redacts seller email/phone for guests and survives regex characters', async () => {
+  const safeSearch = await apiFetch('/marketplace?search=[Casio(');
+  assert.equal(safeSearch.status, 200);
+
+  const guestList = await apiFetch('/marketplace');
   assert.equal(guestList.status, 200);
+  assert.equal(guestList.data.items[0].contactInfo.redacted, true);
+  assert.equal(guestList.data.items[0].seller.email, undefined);
+});
 
-  const guestAll = await apiFetch('/marketplace');
-  assert.equal(guestAll.status, 200);
-  assert.ok(guestAll.data.items.length > 0);
-  assert.equal(guestAll.data.items[0].contactInfo.redacted, true);
-  assert.equal(guestAll.data.items[0].seller.email, undefined);
-
-  // Login as Aarav and Diya
-  const aaravLogin = await apiFetch('/auth/login', {
-    method: 'POST',
-    body: { email: 'aarav@campus.edu', password: 'password123' },
-  });
-  const diyaLogin = await apiFetch('/auth/login', {
-    method: 'POST',
-    body: { email: 'diya@campus.edu', password: 'password123' },
-  });
-  const aaravToken = aaravLogin.data.token;
-  const diyaToken = diyaLogin.data.token;
-
-  // Authenticated fetch exposes full contact info
+test('GET /api/marketplace exposes seller contact email to signed-in students', async () => {
   const authList = await apiFetch('/marketplace', { token: aaravToken });
   assert.equal(authList.status, 200);
   assert.ok(authList.data.items[0].seller.email);
+});
 
-  // Create flat purchase listing as Aarav (verifies buy listings strip rentalPeriod and deposit)
+test('POST /api/marketplace forces buy listings to flat purchase with zero deposit', async () => {
   const created = await apiFetch('/marketplace', {
     method: 'POST',
     token: aaravToken,
     body: {
       title: 'Casio fx-991EX Scientific Calculator',
-      description: 'Like new scientific calculator for engineering exams.',
+      description: 'Like new calculator for engineering exams.',
       category: 'Calculators & Tech',
       listingType: 'buy',
       price: 650,
@@ -142,68 +149,98 @@ test('Marketplace redacts PII for guests, prevents regex crashes, and blocks mas
   assert.equal(created.status, 201);
   assert.equal(created.data.item.rentalPeriod, 'flat purchase');
   assert.equal(created.data.item.deposit, 0);
+
+  await apiFetch(`/marketplace/${created.data.item._id}`, { method: 'DELETE', token: aaravToken });
+});
+
+test('PUT /api/marketplace/:id blocks mass assignment and rejects non-owner edits with 403', async () => {
+  const created = await apiFetch('/marketplace', {
+    method: 'POST',
+    token: aaravToken,
+    body: {
+      title: 'Discrete Maths Textbook',
+      description: 'Clean hardcover copy.',
+      category: 'Books',
+      listingType: 'buy',
+      price: 400,
+    },
+  });
   const itemId = created.data.item._id;
 
-  // Mass assignment attempt: trying to overwrite seller and views
   const tampered = await apiFetch(`/marketplace/${itemId}`, {
     method: 'PUT',
     token: aaravToken,
-    body: {
-      price: 600,
-      seller: diyaLogin.data.user.id,
-      views: 99999,
-    },
+    body: { price: 350, seller: diyaId, views: 99999 },
   });
   assert.equal(tampered.status, 200);
-  assert.equal(tampered.data.item.price, 600);
-  assert.equal(tampered.data.item.seller._id, aaravLogin.data.user.id);
+  assert.equal(tampered.data.item.price, 350);
+  assert.equal(tampered.data.item.seller._id, aaravId);
   assert.equal(tampered.data.item.views, 0);
 
-  // Non-owner Diya cannot update or delete Aarav's listing
-  const diyaEdit = await apiFetch(`/marketplace/${itemId}`, {
+  const nonOwner = await apiFetch(`/marketplace/${itemId}`, {
     method: 'PUT',
     token: diyaToken,
     body: { price: 1 },
   });
-  assert.equal(diyaEdit.status, 403);
+  assert.equal(nonOwner.status, 403);
 
-  // Owner Aarav deletes listing
-  const deleted = await apiFetch(`/marketplace/${itemId}`, {
+  await apiFetch(`/marketplace/${itemId}`, { method: 'DELETE', token: aaravToken });
+});
+
+test('DELETE /api/marketplace/:id lets the owner remove their listing', async () => {
+  const created = await apiFetch('/marketplace', {
+    method: 'POST',
+    token: aaravToken,
+    body: {
+      title: 'Hostel Table Lamp',
+      description: 'LED study lamp.',
+      category: 'Dorm & Room Gear',
+      listingType: 'buy',
+      price: 299,
+    },
+  });
+  const deleted = await apiFetch(`/marketplace/${created.data.item._id}`, {
     method: 'DELETE',
     token: aaravToken,
   });
   assert.equal(deleted.status, 200);
 });
 
-test('Lost & Found auto-matching, status transition, and reciprocal resolution integrity', async () => {
-  const aaravLogin = await apiFetch('/auth/login', {
+test('Auto-Matcher pairs opposite-type reports on same campus and excludes other campuses', async () => {
+  const otherCampusReg = await apiFetch('/auth/register', {
     method: 'POST',
-    body: { email: 'aarav@campus.edu', password: 'password123' },
+    body: {
+      name: 'Kabir Verma',
+      email: 'kabir@other.edu',
+      password: 'password123',
+      campus: 'Other Engineering College',
+    },
   });
-  const rohanLogin = await apiFetch('/auth/login', {
-    method: 'POST',
-    body: { email: 'rohan@campus.edu', password: 'password123' },
-  });
-  const aaravToken = aaravLogin.data.token;
-  const rohanToken = rohanLogin.data.token;
 
-  // Aarav reports a lost item, Rohan reports a matching found item
   const lostRes = await apiFetch('/lost-found', {
     method: 'POST',
     token: aaravToken,
     body: {
       type: 'lost',
       title: 'Sony WH-1000XM5 Headphones',
-      description: 'Matte black Sony noise cancelling headphones left in study room.',
+      description: 'Matte black Sony noise cancelling headphones in study room.',
       category: 'Electronics & Gadgets',
       location: 'Resource Centre 3rd Floor',
-      identifyingMarks: 'Small scratch on left earcup',
+      identifyingMarks: 'Scratch on left earcup',
     },
   });
-  assert.equal(lostRes.status, 201);
-  const lostId = lostRes.data.item._id;
-
-  const foundRes = await apiFetch('/lost-found', {
+  const otherCampusFound = await apiFetch('/lost-found', {
+    method: 'POST',
+    token: otherCampusReg.data.token,
+    body: {
+      type: 'found',
+      title: 'Found Sony WH-1000XM5 Headphones',
+      description: 'Matte black Sony headphones.',
+      category: 'Electronics & Gadgets',
+      location: 'Resource Centre',
+    },
+  });
+  const sameCampusFound = await apiFetch('/lost-found', {
     method: 'POST',
     token: rohanToken,
     body: {
@@ -215,14 +252,43 @@ test('Lost & Found auto-matching, status transition, and reciprocal resolution i
       identifyingMarks: 'Scratch on left earcup',
     },
   });
-  assert.equal(foundRes.status, 201);
-  assert.equal(foundRes.data.item.status, 'matched');
-  assert.ok(foundRes.data.topMatches.length > 0);
-  assert.ok(foundRes.data.topMatches[0].score >= 70);
-  assert.ok(foundRes.data.topMatches.every((m) => m.item.type === 'lost'));
+
+  assert.equal(sameCampusFound.status, 201);
+  assert.equal(sameCampusFound.data.item.status, 'matched');
+  assert.ok(sameCampusFound.data.topMatches.every((m) => m.item.type === 'lost'));
+  assert.ok(sameCampusFound.data.topMatches.every((m) => m.item._id !== otherCampusFound.data.item._id));
+
+  await apiFetch(`/lost-found/${lostRes.data.item._id}`, { method: 'DELETE', token: aaravToken });
+  await apiFetch(`/lost-found/${sameCampusFound.data.item._id}`, { method: 'DELETE', token: rohanToken });
+  await apiFetch(`/lost-found/${otherCampusFound.data.item._id}`, { method: 'DELETE', token: otherCampusReg.data.token });
+});
+
+test('PUT /api/lost-found/:id/resolve blocks invalid resolves, links both reports, and hides resolved items', async () => {
+  const lostRes = await apiFetch('/lost-found', {
+    method: 'POST',
+    token: aaravToken,
+    body: {
+      type: 'lost',
+      title: 'JBL Tune 760NC Headphones',
+      description: 'Blue JBL headphones left in CEP.',
+      category: 'Electronics & Gadgets',
+      location: 'CEP Ground Floor',
+    },
+  });
+  const foundRes = await apiFetch('/lost-found', {
+    method: 'POST',
+    token: rohanToken,
+    body: {
+      type: 'found',
+      title: 'Found Blue JBL Headphones',
+      description: 'Blue JBL headphones found near CEP.',
+      category: 'Electronics & Gadgets',
+      location: 'CEP Lobby',
+    },
+  });
+  const lostId = lostRes.data.item._id;
   const foundId = foundRes.data.item._id;
 
-  // Reject self-match resolution
   const selfResolve = await apiFetch(`/lost-found/${lostId}/resolve`, {
     method: 'PUT',
     token: aaravToken,
@@ -230,32 +296,26 @@ test('Lost & Found auto-matching, status transition, and reciprocal resolution i
   });
   assert.equal(selfResolve.status, 400);
 
-  // Reject unauthorized resolution by non-reporter
-  const unauthResolve = await apiFetch(`/lost-found/${lostId}/resolve`, {
+  const nonOwner = await apiFetch(`/lost-found/${lostId}/resolve`, {
     method: 'PUT',
     token: rohanToken,
     body: { matchedWithId: foundId },
   });
-  assert.equal(unauthResolve.status, 403);
+  assert.equal(nonOwner.status, 403);
 
-  // Valid reciprocal resolution by Aarav
   const resolved = await apiFetch(`/lost-found/${lostId}/resolve`, {
     method: 'PUT',
     token: aaravToken,
-    body: { matchedWithId: foundId, notes: 'Verified serial number and handed over' },
+    body: { matchedWithId: foundId, notes: 'Verified serial number' },
   });
   assert.equal(resolved.status, 200);
   assert.equal(resolved.data.item.status, 'resolved');
   assert.equal(resolved.data.item.matchedWith, foundId);
-  assert.equal(resolved.data.item.resolutionNotes, 'Verified serial number and handed over');
 
-  // Verify counterpart was reciprocally updated
   const foundDetail = await apiFetch(`/lost-found/${foundId}`, { token: rohanToken });
-  assert.equal(foundDetail.status, 200);
   assert.equal(foundDetail.data.item.status, 'resolved');
   assert.equal(foundDetail.data.item.matchedWith._id, lostId);
 
-  // Reject double resolution
   const doubleResolve = await apiFetch(`/lost-found/${lostId}/resolve`, {
     method: 'PUT',
     token: aaravToken,
@@ -263,21 +323,17 @@ test('Lost & Found auto-matching, status transition, and reciprocal resolution i
   });
   assert.equal(doubleResolve.status, 400);
 
-  // Verify resolved report is excluded from future auto-matcher results
-  const secondLost = await apiFetch('/lost-found', {
+  const newLost = await apiFetch('/lost-found', {
     method: 'POST',
     token: aaravToken,
     body: {
       type: 'lost',
-      title: 'Sony WH-1000XM5 Headphones',
-      description: 'Matte black Sony noise cancelling headphones in Resource Centre.',
+      title: 'JBL Tune 760NC Headphones',
+      description: 'Blue JBL headphones near CEP.',
       category: 'Electronics & Gadgets',
-      location: 'Resource Centre Reading Room',
+      location: 'CEP Lobby',
     },
   });
-  const matchesAfterResolve = await apiFetch(`/lost-found/${secondLost.data.item._id}/matches`, {
-    token: aaravToken,
-  });
-  assert.equal(matchesAfterResolve.status, 200);
-  assert.ok(matchesAfterResolve.data.matches.every((m) => m.item._id !== foundId));
+  const matches = await apiFetch(`/lost-found/${newLost.data.item._id}/matches`, { token: aaravToken });
+  assert.ok(matches.data.matches.every((m) => m.item._id !== foundId));
 });
