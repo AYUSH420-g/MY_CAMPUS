@@ -6,15 +6,18 @@ import {
   calculateMatchScore,
 } from '../src/services/matcherService.js';
 
-test('stemToken normalizes plurals and campus synonyms', () => {
+test('stemToken normalizes plural nouns to singular', () => {
   assert.equal(stemToken('calculators'), 'calculator');
   assert.equal(stemToken('bottles'), 'bottle');
+});
+
+test('stemToken maps common campus synonyms to one word', () => {
   assert.equal(stemToken('earbuds'), 'airpods');
   assert.equal(stemToken('thermos'), 'flask');
   assert.equal(stemToken('spectacles'), 'glasses');
 });
 
-test('extractKeywords strips punctuation, stop words, and handles hyphenated models', () => {
+test('extractKeywords strips stop words and keeps hyphenated variations', () => {
   const tokens = extractKeywords('Lost my TI-84 Plus calculators near the library!');
   assert.ok(tokens.has('ti-84'));
   assert.ok(tokens.has('ti84'));
@@ -68,7 +71,7 @@ test('calculateMatchScore awards high confidence to matching Casio calculator pa
   assert.ok(result.reasons.some((r) => r.includes('Identical Category')));
 });
 
-test('calculateMatchScore does not award location points for generic "2nd Floor" across different buildings', () => {
+test('calculateMatchScore awards zero location points for generic "2nd Floor" across different buildings', () => {
   const lost = {
     type: 'lost',
     title: 'Lost umbrella',
@@ -90,7 +93,7 @@ test('calculateMatchScore does not award location points for generic "2nd Floor"
   assert.equal(result.breakdown.location, 0);
 });
 
-test('calculateMatchScore handles related category hierarchy and synonym matching', () => {
+test('calculateMatchScore handles related categories and earbuds-to-airpods synonym', () => {
   const lost = {
     type: 'lost',
     title: 'Apple AirPods Pro Case',
@@ -112,4 +115,27 @@ test('calculateMatchScore handles related category hierarchy and synonym matchin
   assert.equal(result.breakdown.category, 22);
   assert.ok(result.matchingKeywords.includes('airpods'));
   assert.ok(result.score >= 65);
+});
+
+test('calculateMatchScore returns low confidence for completely unrelated items', () => {
+  const lost = {
+    type: 'lost',
+    title: 'Silver Casio Watch',
+    description: 'Analog wristwatch',
+    category: 'Clothing & Accessories',
+    location: 'Sports Ground',
+    dateOccurred: new Date('2026-10-01T10:00:00Z'),
+  };
+  const found = {
+    type: 'found',
+    title: 'Red Spiral Notebook',
+    description: 'Maths notes inside',
+    category: 'Books & Notebooks',
+    location: 'Resource Centre',
+    dateOccurred: new Date('2026-11-25T10:00:00Z'),
+  };
+
+  const result = calculateMatchScore(lost, found);
+  assert.equal(result.confidence, 'low');
+  assert.ok(result.score < 45);
 });
