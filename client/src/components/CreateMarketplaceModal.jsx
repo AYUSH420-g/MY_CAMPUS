@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { PngImageInput } from './PngImageInput';
 import { X } from 'lucide-react';
 
 const CATEGORIES = [
@@ -14,15 +15,6 @@ const CATEGORIES = [
   'Other',
 ];
 
-const PRESET_IMAGES = [
-  { label: 'Textbook', url: 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=800&q=80' },
-  { label: 'Calculator', url: 'https://images.unsplash.com/photo-1587145820266-a5951ee6f620?auto=format&fit=crop&w=800&q=80' },
-  { label: 'Dorm Gear', url: 'https://images.unsplash.com/photo-1584992236310-6edddc08acff?auto=format&fit=crop&w=800&q=80' },
-  { label: 'Electronics', url: 'https://images.unsplash.com/photo-1583863788434-e58a36330cf0?auto=format&fit=crop&w=800&q=80' },
-  { label: 'Desk Chair', url: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=800&q=80' },
-  { label: 'Lab Kit', url: 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=800&q=80' },
-];
-
 const DEFAULT_FORM = {
   title: '',
   category: 'Books',
@@ -32,7 +24,7 @@ const DEFAULT_FORM = {
   condition: 'Gently Used',
   location: 'Central Foyer / SAC',
   description: '',
-  imageUrl: PRESET_IMAGES[0].url,
+  imageUrl: '',
   preferredMethod: 'Campus Meetup',
 };
 
@@ -63,7 +55,7 @@ export const CreateMarketplaceModal = ({ isOpen, onClose, onItemCreated, editing
         condition: editingItem.condition || 'Gently Used',
         location: editingItem.location || 'Central Foyer / SAC',
         description: editingItem.description || '',
-        imageUrl: editingItem.images?.[0] || PRESET_IMAGES[0].url,
+        imageUrl: editingItem.images?.[0] || '',
         preferredMethod: editingItem.contactInfo?.preferredMethod || 'Campus Meetup',
       });
     } else {
@@ -99,7 +91,7 @@ export const CreateMarketplaceModal = ({ isOpen, onClose, onItemCreated, editing
       condition: formData.condition,
       location: formData.location.trim() || 'Central Foyer / SAC',
       description: formData.description.trim(),
-      images: [formData.imageUrl || PRESET_IMAGES[0].url],
+      images: formData.imageUrl.trim() ? [formData.imageUrl.trim()] : [],
       contactInfo: {
         ...(editingItem?.contactInfo || {}),
         preferredMethod: formData.preferredMethod,
@@ -329,34 +321,13 @@ export const CreateMarketplaceModal = ({ isOpen, onClose, onItemCreated, editing
             />
           </div>
 
-          {/* Image Presets / URL */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Select Cover Image</label>
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mb-2">
-              {PRESET_IMAGES.map((preset) => (
-                <button
-                  type="button"
-                  key={preset.label}
-                  onClick={() => setFormData({ ...formData, imageUrl: preset.url })}
-                  className={`relative aspect-square rounded-lg overflow-hidden border-2 transition ${
-                    formData.imageUrl === preset.url ? 'border-emerald-600 scale-95 shadow-xs' : 'border-transparent opacity-70 hover:opacity-100'
-                  }`}
-                >
-                  <img src={preset.url} alt={preset.label} className="w-full h-full object-cover" />
-                  <span className="absolute bottom-0 inset-x-0 bg-slate-900/70 text-white text-[9px] text-center font-bold py-0.5 truncate px-1">
-                    {preset.label}
-                  </span>
-                </button>
-              ))}
-            </div>
-            <input
-              type="url"
-              placeholder="Or paste custom image URL..."
-              value={formData.imageUrl}
-              onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
-              className="w-full text-[11px] px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600"
-            />
-          </div>
+          {/* PNG Image Upload / URL */}
+          <PngImageInput
+            label="Cover Image (PNG)"
+            accent="emerald"
+            value={formData.imageUrl}
+            onChange={(nextUrl) => setFormData((prev) => ({ ...prev, imageUrl: nextUrl }))}
+          />
 
           {/* Action buttons */}
           <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
