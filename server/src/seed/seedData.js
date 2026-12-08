@@ -3,9 +3,22 @@ import MarketplaceItem from '../models/MarketplaceItem.js';
 import LostFoundItem from '../models/LostFoundItem.js';
 
 export const seedDatabase = async () => {
-  // Check if users already exist
+  // Automatically migrate legacy Western demo records if present (e.g. persistent Atlas DB)
+  const legacyUsers = await User.find({
+    email: { $in: ['alex@campus.edu', 'maya@campus.edu', 'jordan@campus.edu'] },
+  });
+
+  if (legacyUsers.length > 0) {
+    console.log('[Seed] Migrating legacy demo accounts and items to Indian campus seed...');
+    const legacyIds = legacyUsers.map((u) => u._id);
+    await MarketplaceItem.deleteMany({ seller: { $in: legacyIds } });
+    await LostFoundItem.deleteMany({ reporter: { $in: legacyIds } });
+    await User.deleteMany({ _id: { $in: legacyIds } });
+  }
+
   const existingUsers = await User.countDocuments();
-  if (existingUsers > 0) {
+  const hasIndianDemo = await User.exists({ email: 'aarav@campus.edu' });
+  if (existingUsers > 0 && hasIndianDemo) {
     console.log('[Seed] Database already contains records. Skipping seed.');
     return;
   }
