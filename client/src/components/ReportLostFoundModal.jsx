@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { PngImageInput } from './PngImageInput';
 import { X, Sparkles } from 'lucide-react';
 
 const CATEGORIES = [
@@ -17,15 +18,6 @@ const CATEGORIES = [
   'Other',
 ];
 
-const PRESETS = [
-  { label: 'Calculator', url: 'https://images.unsplash.com/photo-1587145820266-a5951ee6f620?auto=format&fit=crop&w=800&q=80' },
-  { label: 'Water Bottle', url: 'https://images.unsplash.com/photo-1602143407151-7111542de6e8?auto=format&fit=crop&w=800&q=80' },
-  { label: 'AirPods / Earbuds', url: 'https://images.unsplash.com/photo-1600294037681-c80b4cb5b434?auto=format&fit=crop&w=800&q=80' },
-  { label: 'Backpack', url: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=800&q=80' },
-  { label: 'Keys', url: 'https://images.unsplash.com/photo-1582139329536-e7284fece509?auto=format&fit=crop&w=800&q=80' },
-  { label: 'Notebook', url: 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=800&q=80' },
-];
-
 const getDefaultForm = () => ({
   title: '',
   category: 'Electronics & Gadgets',
@@ -34,7 +26,7 @@ const getDefaultForm = () => ({
   description: '',
   identifyingMarks: '',
   tagsString: '',
-  imageUrl: PRESETS[0].url,
+  imageUrl: '',
 });
 
 export const ReportLostFoundModal = ({
@@ -69,7 +61,7 @@ export const ReportLostFoundModal = ({
         description: editingItem.description || '',
         identifyingMarks: editingItem.identifyingMarks || '',
         tagsString: Array.isArray(editingItem.tags) ? editingItem.tags.join(', ') : '',
-        imageUrl: editingItem.images?.[0] || PRESETS[0].url,
+        imageUrl: editingItem.images?.[0] || '',
       });
     } else {
       setReportType(initialType || 'lost');
@@ -111,7 +103,7 @@ export const ReportLostFoundModal = ({
           description: formData.description.trim(),
           identifyingMarks: formData.identifyingMarks.trim(),
           tags,
-          images: [formData.imageUrl || PRESETS[0].url],
+          images: formData.imageUrl.trim() ? [formData.imageUrl.trim()] : [],
         });
         toast.success('Incident report updated!');
         onItemReported?.(res.item, [], true);
@@ -125,7 +117,7 @@ export const ReportLostFoundModal = ({
           description: formData.description.trim(),
           identifyingMarks: formData.identifyingMarks.trim(),
           tags,
-          images: [formData.imageUrl || PRESETS[0].url],
+          images: formData.imageUrl.trim() ? [formData.imageUrl.trim()] : [],
         });
         toast.success(
           res.potentialMatchesCount > 0
@@ -323,27 +315,13 @@ export const ReportLostFoundModal = ({
             />
           </div>
 
-          {/* Preset Images */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Item Photo</label>
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mb-2">
-              {PRESETS.map((preset) => (
-                <button
-                  type="button"
-                  key={preset.label}
-                  onClick={() => setFormData({ ...formData, imageUrl: preset.url })}
-                  className={`relative aspect-square rounded-lg overflow-hidden border-2 transition ${
-                    formData.imageUrl === preset.url ? 'border-teal-600 scale-95 shadow-xs' : 'border-transparent opacity-70 hover:opacity-100'
-                  }`}
-                >
-                  <img src={preset.url} alt={preset.label} className="w-full h-full object-cover" />
-                  <span className="absolute bottom-0 inset-x-0 bg-slate-900/70 text-white text-[9px] text-center font-bold py-0.5 truncate px-1">
-                    {preset.label}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
+          {/* PNG Image Upload / URL */}
+          <PngImageInput
+            label="Item Photo (PNG)"
+            accent="teal"
+            value={formData.imageUrl}
+            onChange={(nextUrl) => setFormData((prev) => ({ ...prev, imageUrl: nextUrl }))}
+          />
 
           {/* Auto-matcher banner */}
           {!isEditing && (
