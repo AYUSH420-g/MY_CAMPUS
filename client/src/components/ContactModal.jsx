@@ -164,7 +164,7 @@ export const ContactModal = ({ item, isOpen, onClose }) => {
           <div className="p-3 bg-emerald-50/70 border border-emerald-100 rounded-xl flex items-start gap-2.5 text-xs text-emerald-900 leading-relaxed">
             <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
             <p className="text-[11px]">
-              For personal security, always complete exchanges in visible campus areas like the Student Union or Library lobby.
+              For personal security, always complete exchanges in visible campus areas like the Central Foyer or Resource Centre lobby.
             </p>
           </div>
         </div>
