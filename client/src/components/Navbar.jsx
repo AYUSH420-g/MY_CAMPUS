@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import {
@@ -7,7 +7,6 @@ import {
   ShoppingBag,
   Search,
   PlusCircle,
-  AlertCircle,
   LogOut,
   LayoutDashboard,
   Sparkles,
@@ -15,13 +14,12 @@ import {
   X,
 } from 'lucide-react';
 
-export const Navbar = ({ onOpenPostModal, onOpenReportModal }) => {
-  const { user, isAuthenticated, logout, demoLogin } = useAuth();
+export const Navbar = ({ onOpenPostModal }) => {
+  const { user, isAuthenticated, logout } = useAuth();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [dbMode, setDbMode] = useState(null);
   const location = useLocation();
-  const navigate = useNavigate();
 
   useEffect(() => {
     api.health
@@ -29,15 +27,6 @@ export const Navbar = ({ onOpenPostModal, onOpenReportModal }) => {
       .then((res) => setDbMode(res?.database?.mode || 'connected'))
       .catch(() => setDbMode('offline'));
   }, []);
-
-  const handleDemoSignIn = async () => {
-    try {
-      await demoLogin('aarav@campus.edu');
-      navigate('/dashboard');
-    } catch (err) {
-      console.error(err);
-    }
-  };
 
   const isActive = (path) => location.pathname === path;
 
@@ -126,15 +115,6 @@ export const Navbar = ({ onOpenPostModal, onOpenReportModal }) => {
           {/* Right Action / Auth Buttons */}
           <div className="hidden md:flex items-center gap-2.5">
             <button
-              onClick={onOpenReportModal}
-              className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 transition"
-              title="Report an item as Lost or Found"
-            >
-              <AlertCircle className="w-3.5 h-3.5 text-teal-600" />
-              Report Lost/Found
-            </button>
-
-            <button
               onClick={onOpenPostModal}
               className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm shadow-emerald-600/30 transition"
               title="Post an item for Rent or Sale"
@@ -196,13 +176,6 @@ export const Navbar = ({ onOpenPostModal, onOpenReportModal }) => {
               </div>
             ) : (
               <div className="flex items-center gap-2 ml-2">
-                <button
-                  onClick={handleDemoSignIn}
-                  className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition"
-                  title="Instantly sign in with demo student account"
-                >
-                  <Sparkles className="w-3 h-3 text-amber-600" /> Demo Student
-                </button>
                 <Link
                   to="/login"
                   className="text-xs font-semibold px-3 py-2 text-slate-700 hover:text-slate-900 transition"
@@ -260,15 +233,6 @@ export const Navbar = ({ onOpenPostModal, onOpenReportModal }) => {
             >
               + Post Marketplace Listing
             </button>
-            <button
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onOpenReportModal();
-              }}
-              className="w-full text-center py-2 text-xs font-bold rounded-lg border border-slate-300 text-slate-700"
-            >
-              Report Lost or Found Item
-            </button>
           </div>
 
           <div className="pt-2 border-t border-slate-100">
@@ -293,21 +257,19 @@ export const Navbar = ({ onOpenPostModal, onOpenReportModal }) => {
               </div>
             ) : (
               <div className="flex gap-2">
-                <button
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    handleDemoSignIn();
-                  }}
-                  className="flex-1 py-2 text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 rounded-lg text-center"
-                >
-                  1-Click Demo
-                </button>
                 <Link
                   to="/login"
                   onClick={() => setMobileMenuOpen(false)}
                   className="flex-1 py-2 text-xs font-semibold bg-slate-900 text-white rounded-lg text-center"
                 >
                   Log In
+                </Link>
+                <Link
+                  to="/register"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex-1 py-2 text-xs font-semibold border border-slate-300 text-slate-700 rounded-lg text-center"
+                >
+                  Sign Up
                 </Link>
               </div>
             )}
