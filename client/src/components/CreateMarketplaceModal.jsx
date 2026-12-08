@@ -61,7 +61,7 @@ export const CreateMarketplaceModal = ({ isOpen, onClose, onItemCreated, editing
             : 'per semester',
         deposit: editingItem.deposit ? String(editingItem.deposit) : '',
         condition: editingItem.condition || 'Gently Used',
-        location: editingItem.location || 'Student Union / Quad',
+        location: editingItem.location || 'Central Foyer / SAC',
         description: editingItem.description || '',
         imageUrl: editingItem.images?.[0] || PRESET_IMAGES[0].url,
         preferredMethod: editingItem.contactInfo?.preferredMethod || 'Campus Meetup',
@@ -97,7 +97,7 @@ export const CreateMarketplaceModal = ({ isOpen, onClose, onItemCreated, editing
       rentalPeriod: listingType === 'rent' ? formData.rentalPeriod : 'flat purchase',
       deposit: listingType === 'rent' && formData.deposit ? Number(formData.deposit) : 0,
       condition: formData.condition,
-      location: formData.location.trim() || 'Student Union / Quad',
+      location: formData.location.trim() || 'Central Foyer / SAC',
       description: formData.description.trim(),
       images: [formData.imageUrl || PRESET_IMAGES[0].url],
       contactInfo: {
@@ -294,7 +294,7 @@ export const CreateMarketplaceModal = ({ isOpen, onClose, onItemCreated, editing
               <label className="block text-xs font-bold text-slate-700 mb-1">Campus Meetup Spot</label>
               <input
                 type="text"
-                placeholder="Library / Student Union / North Quad"
+                placeholder="Resource Centre / Central Foyer / Hostel Block B"
                 value={formData.location}
                 onChange={(e) => setFormData({ ...formData, location: e.target.value })}
                 className="w-full text-xs px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"

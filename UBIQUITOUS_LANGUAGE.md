@@ -17,7 +17,7 @@ The shared vocabulary for CampusCircle. Every team member, document, and code fi
 | **Administrator** | A privileged user (`role: 'admin'`) allowed to edit, delete, or resolve any listing or report | Superuser, root, moderator | `server/src/models/User.js:45-49` |
 | **Campus** | The university setting (default `Dhirubhai Ambani University`) that scopes Student profiles, Meetup Locations, and Auto-Matcher queries | University, college, tenant | `server/src/models/User.js:26-30` |
 | **Student ID** | The university-issued identifier (for example `DAU-2024-108`) stored on a Student's profile | Roll number, badge number, campus ID | `server/src/models/User.js:31-35` |
-| **Demo Student** | One of the three pre-seeded Student accounts (`Aarav Mehta`, `Diya Patel`, `Rohan Deshmukh`) available for quick sign-in | Mock user, dummy account | `server/src/seed/seedData.js:15-44` |
+| **Demo Student** | One of the three pre-seeded Student accounts (`Aarav Mehta`, `Diya Patel`, `Rohan Deshmukh`) available for quick sign-in | Mock user, dummy account | `server/src/seed/seedData.js:28-57` |
 | **Marketplace Listing** | An item posted by a Seller for purchase or rental in INR (`₹`) | Post, ad, product, listing entry | `server/src/models/MarketplaceItem.js:3-98` |
 | **Listing Type** | Whether a Marketplace Listing is a `buy` (Flat Purchase) or `rent` (Campus Rental) | Deal type, mode, sale kind | `server/src/models/MarketplaceItem.js:30-35` |
 | **Flat Purchase (`buy`)** | A Marketplace Listing sold permanently for a one-time price with `flat purchase` period and `₹0` Security Deposit | Buy-out, one-time sale | `server/src/controllers/marketplaceController.js:258-262` |
